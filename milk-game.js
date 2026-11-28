@@ -33,6 +33,8 @@ html.mxplaying #offline{display:none!important}
 .mxgame canvas{position:absolute;inset:0;width:100%;height:100%}
 .mxhud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:14px 22px;color:#efeaf8;
   font-family:"Geist Mono",ui-monospace,monospace;font-size:14px;pointer-events:none}
+.mxhud{padding-top:calc(14px + env(safe-area-inset-top))!important}
+@media (display-mode:standalone){.mxhud{padding-top:max(36px,calc(14px + env(safe-area-inset-top)))!important}}   /* iPad/iPhone come app: sotto la barra di stato */
 .mxhud .lives{display:flex;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(26,21,41,.85);border:1px solid rgba(239,234,248,.14)}
 .mxhud .lives svg{width:30px;height:25px;transition:opacity .3s,filter .3s}
 .mxhud .lives svg.off{opacity:.22;filter:grayscale(1)}

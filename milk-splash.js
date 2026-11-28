@@ -16,7 +16,7 @@
 #splash .sp-drop{width:240px!important;height:240px!important;margin-bottom:10px!important}
 #splash .sp-drop::before,#splash .sp-ripple,#splash .sp-drip{display:none!important}
 #splash .sp-drop>svg{position:absolute!important;width:0!important;height:0!important;visibility:hidden!important;animation:none!important}
-#splash canvas.spc{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none}
+#splash canvas.spc{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 #splash>*:not(canvas){position:relative;z-index:1}
 #splash .sp-name{font-family:"Geist",system-ui,sans-serif;font-weight:600!important;font-size:36px!important;letter-spacing:-.01em!important;color:inherit!important;animation:spcUp .7s cubic-bezier(.2,.8,.2,1) 1.35s both!important}
 #splash .sp-sub{font-family:"Geist Mono",ui-monospace,monospace!important;font-size:12px!important;letter-spacing:.04em!important;text-transform:none!important;color:${dark ? "#9a90b2" : "#7a7385"}!important;animation:spcUp .7s cubic-bezier(.2,.8,.2,1) 1.5s both!important}
@@ -31,7 +31,8 @@ ${still ? "#splash *{animation:none!important}#splash .sp-name,#splash .sp-sub,#
   sp.prepend(cv);
   const ctx = cv.getContext("2d");
   let W = 0, H = 0, D = 1;
-  function size() { D = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * D; cv.height = H * D; }
+  function size() {   // misure reali della tela (su iPad 100vh non coincide con lo schermo: il logo si allungava)
+    D = Math.min(2, devicePixelRatio || 1); const r = cv.getBoundingClientRect(); W = r.width || innerWidth; H = r.height || innerHeight; cv.width = Math.round(W * D); cv.height = Math.round(H * D); }
   size(); addEventListener("resize", size);
 
   // ---------- il logo, disegnato una volta su un canvas a parte ----------

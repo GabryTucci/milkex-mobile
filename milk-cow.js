@@ -514,55 +514,65 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
   // Se colpisce la mucca, la mucca si eccita (E₁ → E₂) e poco dopo torna allo stato fondamentale emettendo un fotone.
   const EXC = { t0: 0, dur: 2400 };
   let SLING = null; const RAYS = [], FLASH = { t0: 0 };
-  // pietra di uranio: un sasso scuro con vene che brillano, il nucleo che decade emette i raggi gamma
+  // cannone all'uranio: il nucleo che decade emette i raggi gamma
   const rockPath = "M18 78L10 58l8-22 20-12 26 2 20 14 6 24-10 18-22 8-30-4z";
-  const slingSvg = `<svg viewBox="0 0 100 100"><defs><radialGradient id="urg1" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#5d6b4e"/><stop offset="1" stop-color="#262c22"/></radialGradient></defs>
-<path d="${rockPath}" fill="url(#urg1)" stroke="#1d1726" stroke-width="4" stroke-linejoin="round"/>
-<path d="M28 46l14 6 10-8M44 62l16-4 10 8M58 34l6 10" fill="none" stroke="#b8ff4a" stroke-width="5" stroke-linecap="round"/>
-<circle cx="50" cy="54" r="7" fill="#d9ff7a"/></svg>`;
-  const BIG_SLING_SVG = `<svg viewBox="0 0 120 120" class="sbk urock"><defs>
-<radialGradient id="urg" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#6d7a5a"/><stop offset=".6" stop-color="#3a4232"/><stop offset="1" stop-color="#20251c"/></radialGradient>
-<radialGradient id="urh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#c8ff5a" stop-opacity=".55"/><stop offset="1" stop-color="#c8ff5a" stop-opacity="0"/></radialGradient></defs>
-<circle class="uhalo" cx="60" cy="66" r="56" fill="url(#urh)"/>
-<ellipse cx="60" cy="112" rx="34" ry="5" fill="#1d1726" opacity=".16"/>
-<g transform="translate(6 12)">
-<path d="M22 86L12 62l10-28 24-16 32 2 24 18 6 30-12 22-28 10-36-4z" fill="url(#urg)" stroke="#1d1726" stroke-width="2.4" stroke-linejoin="round"/>
-<path d="M22 34l24 8 8 20M46 18l8 24 26 4M78 20l2 26 26 2M12 62l30-2 12 28M54 62l28 2 14 22" fill="none" stroke="#1d1726" stroke-width="1.2" opacity=".35"/>
-<g class="uvein" fill="none" stroke="#b8ff4a" stroke-linecap="round"><path d="M32 52l14 6 10-8 14 4" stroke-width="3"/><path d="M40 76l18-4 12 8" stroke-width="2.6"/><path d="M70 34l6 12-6 10" stroke-width="2.4"/></g>
-<circle class="unuc" cx="56" cy="58" r="6" fill="#e8ff9a"/>
-<text x="20" y="104" font-family="Latin Modern,Georgia,serif" font-size="13" fill="#efeaf8"><tspan font-size="8" dy="-5">238</tspan><tspan dy="5">U</tspan></text>
-</g></svg>`;
+  // cannone all'uranio: la canna segue il puntatore, un clic (o un tocco) spara un raggio gamma dalla bocca
+  const slingSvg = `<svg viewBox="0 0 100 100"><path d="M24 84l8-18h36l8 18z" fill="#3a3346" stroke="#1d1726" stroke-width="4" stroke-linejoin="round"/>
+<g transform="rotate(35 50 64)"><rect x="40" y="14" width="20" height="50" rx="6" fill="#5d6b4e" stroke="#1d1726" stroke-width="4"/><rect x="45" y="30" width="10" height="18" rx="3" fill="#b8ff4a"/></g>
+<circle cx="50" cy="64" r="10" fill="#2a2236" stroke="#1d1726" stroke-width="4"/><circle cx="50" cy="64" r="4" fill="#d9ff7a"/></svg>`;
+  const BIG_SLING_SVG = `<svg viewBox="0 0 120 120" class="sbk urock ucan"><defs>
+<linearGradient id="urg" x1="0" x2="1"><stop offset="0" stop-color="#3a4232"/><stop offset=".45" stop-color="#7a8a62"/><stop offset="1" stop-color="#2a3024"/></linearGradient>
+<radialGradient id="urh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#c8ff5a" stop-opacity=".5"/><stop offset="1" stop-color="#c8ff5a" stop-opacity="0"/></radialGradient></defs>
+<circle class="uhalo" cx="60" cy="78" r="44" fill="url(#urh)"/>
+<ellipse cx="60" cy="114" rx="38" ry="4.5" fill="#1d1726" opacity=".16"/>
+<g class="ubar"><g class="urec">
+<rect x="49" y="26" width="22" height="56" rx="7" fill="url(#urg)" stroke="#1d1726" stroke-width="2.4"/>
+<rect x="45" y="20" width="30" height="10" rx="4" fill="#4a5440" stroke="#1d1726" stroke-width="2.4"/>
+<rect x="54" y="40" width="12" height="24" rx="4" fill="#1d1726"/><rect class="uvein" x="56" y="42" width="8" height="20" rx="3" fill="#b8ff4a" stroke="none"/>
+<path d="M60 47l-3 5h6zM56.5 56l3-1 .5 3zM63.5 56l-3-1-.5 3z" fill="#1d1726" opacity=".7"/></g></g>
+<path d="M28 108l10-26h44l10 26z" fill="#3a3346" stroke="#1d1726" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="40" cy="106" r="8" fill="#2a2236" stroke="#1d1726" stroke-width="2.4"/><circle cx="80" cy="106" r="8" fill="#2a2236" stroke="#1d1726" stroke-width="2.4"/>
+<circle cx="60" cy="78" r="12" fill="#2a2236" stroke="#1d1726" stroke-width="2.4"/><circle class="unuc" cx="60" cy="78" r="5" fill="#e8ff9a"/>
+<text x="6" y="116" font-family="Latin Modern,Georgia,serif" font-size="13" fill="#1d1726"><tspan font-size="8" dy="-5">238</tspan><tspan dy="5">U</tspan></text>
+</svg>`;
   const tSling = document.createElement("div"); tSling.className = "cowtool"; tSling.innerHTML = slingSvg;
-  tSling.title = "Pietra di uranio: clic per prenderla, poi trascina verso la mucca e lascia: il nucleo decade ed emette un raggio gamma";
+  tSling.title = "Cannone all'uranio: clic per prenderlo, poi mira con il puntatore e clicca (o tocca) per sparare raggi gamma alla mucca";
   dock.prepend(tSling);
-  // la fionda grande, in basso al centro: si tende trascinando dal suo elastico
   const big = document.createElement("div"); big.className = "slingbig"; big.hidden = true;
   big.innerHTML = BIG_SLING_SVG;
   document.body.append(big);
   const css2 = document.createElement("style");
-  css2.textContent = `.slingbig{position:fixed;left:50%;bottom:18px;width:120px;height:120px;margin-left:-60px;z-index:72;touch-action:none;cursor:grab}
-.slingbig[hidden]{display:none}.slingbig svg{width:100%;height:100%;filter:drop-shadow(0 8px 14px rgba(29,23,38,.25))}
+  css2.textContent = `.slingbig{position:fixed;left:50%;bottom:18px;width:120px;height:120px;margin-left:-60px;z-index:72;pointer-events:none}
+.slingbig[hidden]{display:none}.slingbig svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 8px 14px rgba(29,23,38,.25))}
+.ucan .ubar{transform-box:view-box;transform-origin:60px 78px}
+.ucan .urec{transform-box:view-box}.slingbig.fire .urec{animation:uRec .22s ease-out}
+@keyframes uRec{30%{transform:translateY(7px)}}
 .urock .uhalo{animation:uGlow 2.6s ease-in-out infinite}.urock .uvein{animation:uVein 2.6s ease-in-out infinite}.urock .unuc{animation:uNuc 1.3s ease-in-out infinite}
-.slingbig.pull .uhalo{animation-duration:.5s}
-@keyframes uGlow{50%{opacity:.45}}@keyframes uVein{50%{stroke:#7fd12a}}@keyframes uNuc{50%{r:4.5;fill:#b8ff4a}}
+@keyframes uGlow{50%{opacity:.45}}@keyframes uVein{50%{fill:#7fd12a}}@keyframes uNuc{50%{r:3.5;fill:#b8ff4a}}
+html.ucanon,html.ucanon body{cursor:crosshair}
 .cowtool.on{background:var(--ink)!important}.cowtool.on svg path{stroke:#f6f1e8}
 :root[data-theme="dark"] .slingbig,html.noanim .slingbig{display:none!important}`;
   document.head.append(css2);
-  tSling.addEventListener("click", () => { big.hidden = !big.hidden; tSling.classList.toggle("on", !big.hidden); });
-  big.addEventListener("pointerdown", e => {
-    e.preventDefault();
-    const b = big.getBoundingClientRect();
-    const k = b.width / 120;
-    SLING = { ax: b.left + 62 * k, ay: b.top + 70 * k, px: e.clientX, py: e.clientY };
-    big.classList.add("pull");
-    const move = ev => { SLING.px = ev.clientX; SLING.py = ev.clientY; };
-    const up = () => {
-      removeEventListener("pointermove", move); removeEventListener("pointerup", up);
-      const dx = SLING.px - SLING.ax, dy = SLING.py - SLING.ay, d = Math.hypot(dx, dy);
-      if (d > 12) { RAYS.push({ x: SLING.ax, y: SLING.ay, vx: dx / d, vy: dy / d, sp: 1.05, t0: performance.now(), kind: "gamma" }); FLASH.t0 = performance.now(); }
-      SLING = null; big.classList.remove("pull");
-    };
-    addEventListener("pointermove", move); addEventListener("pointerup", up);
+  const canOn = () => !big.hidden && light() && !off();
+  tSling.addEventListener("click", () => { big.hidden = !big.hidden; tSling.classList.toggle("on", !big.hidden); document.documentElement.classList.toggle("ucanon", !big.hidden); });
+  const AIM = { a: -Math.PI / 2 };
+  const pivot = () => { const b = big.getBoundingClientRect(), k = b.width / 120; return { x: b.left + 60 * k, y: b.top + 78 * k, k }; };
+  const aim = (x, y) => {
+    const p = pivot(); let a = Math.atan2(y - p.y, x - p.x);
+    if (a > 0) a = a > Math.PI / 2 ? -Math.PI + .12 : -.12;           // solo verso l'alto
+    AIM.a = Math.max(-Math.PI + .12, Math.min(-.12, a));
+    big.querySelector(".ubar").style.transform = `rotate(${(AIM.a + Math.PI / 2) * 180 / Math.PI}deg)`;
+  };
+  addEventListener("pointermove", e => { if (canOn()) aim(e.clientX, e.clientY); }, { passive: true });
+  let lastShot = 0;
+  addEventListener("pointerdown", e => {
+    if (!canOn() || (e.target.closest && e.target.closest(".cowdock,.cowhelp,button,a,input,textarea,select,label,.bar,[contenteditable]"))) return;
+    const now = performance.now(); if (now - lastShot < 260) return; lastShot = now;
+    aim(e.clientX, e.clientY);
+    const p = pivot(), vx = Math.cos(AIM.a), vy = Math.sin(AIM.a), L = 58 * p.k;
+    RAYS.push({ x: p.x + vx * L, y: p.y + vy * L, vx, vy, sp: 1.15, t0: now, kind: "gamma" });
+    FLASH.t0 = now; FLASH.x = p.x + vx * L; FLASH.y = p.y + vy * L;
+    big.classList.remove("fire"); void big.offsetWidth; big.classList.add("fire");
   });
   function wave(x, y, vx, vy, len, amp, k, ph, col, w, a) {
     ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.beginPath();
@@ -576,15 +586,8 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
   let lastG = 0;
   function drawGadgets(t) {
     const dt = Math.min(80, t - (lastG || t)); lastG = t;
-    if (SLING) {                                            // mira: dalla pietra verso il dito
-      const { ax, ay, px, py } = SLING, dx = px - ax, dy = py - ay, d = Math.hypot(dx, dy) || 1;
-      ctx.save(); ctx.setLineDash([3, 7]); ctx.strokeStyle = "rgba(127,209,42,.85)"; ctx.lineWidth = 2; ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + dx / d * Math.max(d, 260), ay + dy / d * Math.max(d, 260)); ctx.stroke(); ctx.setLineDash([]);
-      ctx.strokeStyle = "rgba(127,209,42,.6)"; ctx.beginPath(); ctx.arc(px, py, 9 + 2 * Math.sin(t * .01), 0, 6.283); ctx.stroke();
-      ctx.restore();
-    }
     if (FLASH.t0 && t - FLASH.t0 < 500) {                   // decadimento: lampo e frammenti dal nucleo
-      const u = (t - FLASH.t0) / 500, b = big.getBoundingClientRect(), k = b.width / 120, x = b.left + 62 * k, y = b.top + 70 * k;
+      const u = (t - FLASH.t0) / 500, x = FLASH.x, y = FLASH.y;
       ctx.save(); ctx.globalAlpha = 1 - u; ctx.fillStyle = "#d9ff7a";
       ctx.beginPath(); ctx.arc(x, y, 6 + u * 26, 0, 6.283); ctx.fill();
       for (let q = 0; q < 6; q++) { const a = q * 1.047 + .3; ctx.beginPath(); ctx.arc(x + Math.cos(a) * u * 46, y + Math.sin(a) * u * 46, 2.2, 0, 6.283); ctx.fill(); }
@@ -742,7 +745,7 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
       <button class="hx" aria-label="Chiudi">×</button></div>
     <div class="hgrid">
     ${row('<canvas class="hcow" width="320" height="240"></canvas>', "La mucca", "Cammina sui progetti e si riposa sugli orbitali. Colpita dai raggi gamma passa in uno stato eccitato su un altro orbitale, poi torna da sola a quello di partenza ed <b>emette un fotone mentre scende</b>.", "E₂ → E₁ + ħω", "#7a4fd0")}
-    ${row(BIG_SLING_SVG.replace(/id="ur([gh])"/g, 'id="urH$1"').replace(/url\(#ur([gh])\)/g, "url(#urH$1)"), "Pietra di uranio", "Clic sull'icona: compare la pietra in basso al centro. <b>Trascina verso la mucca</b> e lascia: un nucleo decade ed emette un raggio gamma. Colpita, salta eccitata su un altro orbitale, torna indietro ed emette un fotone.", "E = hν", "#3fb87a")}
+    ${row(BIG_SLING_SVG.replace(/id="ur([gh])"/g, 'id="urH$1"').replace(/url\(#ur([gh])\)/g, "url(#urH$1)"), "Cannone all'uranio", "Clic sull'icona: compare il cannone in basso al centro. La canna <b>segue il puntatore</b>: clicca o tocca dove vuoi sparare e un nucleo decade emettendo un raggio gamma. Colpita, salta eccitata su un altro orbitale, torna indietro ed emette un fotone.", "E = hν", "#3fb87a")}
     ${row(boxSvg(true), "Scatola di Schrödinger", "<b>Trascinala sulla mucca</b> per chiuderla dentro: così non disturba mentre studi. Un clic sulla scatola la apre e la mucca esce.", "|ψ⟩ = α|viva⟩ + β|morta⟩", "#b98048")}
     ${row(scanSvg, "Scanner a raggi X", "Compare quando la mucca è nella scatola. <b>Passalo sopra</b>: vedi dentro solo la parte che copri. Ogni passaggio è una nuova misura: viva o morta, 50% e 50%.", "|α|² = |β|² = ½", "#47c6d6")}
     </div>

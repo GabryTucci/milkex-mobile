@@ -357,3 +357,5 @@ html.noanim #navq span,html.noanim #navq .o{animation:none!important}
 :root[data-theme="light"] #splash{background:linear-gradient(rgba(29,23,38,.045) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,rgba(29,23,38,.045) 1px,transparent 1px) 0 0/24px 24px,#f6f1e8!important}
 
 .screen:has(.editor){height:var(--vvh,100%)!important;bottom:auto!important}
+
+.labhint .hl{display:none}:root[data-theme="light"] .labhint .hl{display:inline}:root[data-theme="light"] .labhint .hd{display:none}

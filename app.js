@@ -806,7 +806,7 @@ function labScreen() {
   return h("div", { class: "screen lab" },
     h("div", { class: "bar" }, h("button", { class: "round", "aria-label": "Indietro", onclick: () => history.back() }, backIcon()),
       h("h1", {}, document.documentElement.dataset.theme === "dark" ? "Mumù" : "Mimì", h("small", {}, document.documentElement.dataset.theme === "dark" ? "nel mondo astronomico" : "nel mondo quantistico")), themeButton()),
-    h("div", { class: "labhint" }, document.documentElement.dataset.theme === "dark" ? "Prendi la mucca e lanciala" : "Strumenti in basso a destra · ? per la guida"));
+    h("div", { class: "labhint" }, h("span", { class: "hd" }, "Prendi la mucca e lanciala"), h("span", { class: "hl" }, "Strumenti in basso a destra · ? per la guida")));
 }
 
 // tastiera aperta: la schermata si adatta allo spazio visibile, così intestazione e simboli restano sopra la tastiera
