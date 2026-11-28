@@ -15,10 +15,11 @@
 .gamebtn:hover{transform:translateY(-2px)}.gamebtn svg{width:42px;height:36px}
 .gamebtn.on{background:#f2914f}
 :root:not([data-theme="dark"]) .gamebtn,html.noanim .gamebtn{display:none}
-.mxwait{display:none;position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top));transform:translateX(-50%);z-index:8150;align-items:center;gap:10px;
-  padding:8px 10px 8px 14px;border-radius:999px;background:rgba(26,21,41,.92);border:1px solid rgba(196,168,255,.3);color:#efeaf8;font:500 13px system-ui,sans-serif;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.mxwait{display:none;position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8150;align-items:center;gap:8px;
+  padding:4px 6px 4px 10px;font-size:11px!important;opacity:.85;border-radius:999px;background:rgba(26,21,41,.92);border:1px solid rgba(196,168,255,.3);color:#efeaf8;font:500 13px system-ui,sans-serif;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 html.mxplaying .mxwait{display:flex}
-.mxwait i{width:12px;height:12px;border-radius:50%;border:2px solid #f2914f;border-top-color:transparent;animation:mxsp .8s linear infinite}
+.mxwait.done{opacity:1}.mxwait button{padding:3px 10px!important;font-size:11px}
+.mxwait i{width:9px;height:9px;border-radius:50%;border:2px solid #f2914f;border-top-color:transparent;animation:mxsp .8s linear infinite}
 @keyframes mxsp{to{transform:rotate(360deg)}}
 .mxwait.done{border-color:#7fe07a;animation:mxpop .4s ease}.mxwait.ko{border-color:#ff5a6e}
 .mxwait button{border:0;border-radius:999px;padding:5px 12px;background:#f2914f;color:#1d1222;font-weight:600;cursor:pointer}
@@ -249,7 +250,7 @@ html.mxplaying #offline{display:none!important}
         const s = G.shots[i]; s.y -= .7 * dt; s.x += (s.vx || 0) * dt;
         const hit = G.aliens.findIndex(a => Math.abs(a.x - s.x) < 24 && Math.abs(a.y - s.y) < 22);
         if (hit >= 0) { const a = G.aliens[hit]; G.score += a.pts;
-          if (Math.random() < .11) G.drops.push({ x: a.x, y: a.y, h: HELPS[Math.floor(Math.random() * HELPS.length)] }); G.boom.push({ x: a.x, y: a.y, t, c: a.col, n: a.name }); G.aliens.splice(hit, 1); G.shots.splice(i, 1); hud(); continue; }
+          if (G.drops.length < 1 && Math.random() < Math.max(.02, .11 * Math.pow(.78, G.wave - 1))) G.drops.push({ x: a.x, y: a.y, h: HELPS[Math.floor(Math.random() * HELPS.length)] }); G.boom.push({ x: a.x, y: a.y, t, c: a.col, n: a.name }); G.aliens.splice(hit, 1); G.shots.splice(i, 1); hud(); continue; }
         if (s.y < -10) G.shots.splice(i, 1);
       }
       for (let i = G.bombs.length - 1; i >= 0; i--) {
@@ -267,7 +268,7 @@ html.mxplaying #offline{display:none!important}
           const id = d.h.id; G.drops.splice(i, 1);
           if (id === "gomma") { for (const b of G.bombs) G.boom.push({ x: b.x, y: b.y, t, c: "#ff9fb0" }); G.bombs = []; }
           else if (id === "caffe") G.lives = Math.min(3, G.lives + 1);
-          else G.fx[id] = t + 8000;
+          else G.fx[id] = t + Math.max(3500, 8000 - (G.wave - 1) * 700);
           G.boom.push({ x: G.ship.x, y: H - 90, t, c: d.h.col, n: d.h.name });
           hud(); continue;
         }
@@ -299,7 +300,7 @@ html.mxplaying #offline{display:none!important}
     let ax = 22;
     for (const k in G.fx) { const h = HELPS.find(x => x.id === k), left = Math.max(0, (G.fx[k] - t) / 8000);
       ctx.save(); ctx.translate(ax, H - 40); ctx.strokeStyle = h.col; ctx.lineWidth = 1.8; ctx.lineCap = ctx.lineJoin = "round"; ctx.stroke(h.p);
-      ctx.fillStyle = h.col; ctx.fillRect(0, 28, 24 * left, 3); ctx.restore(); ax += 36; }
+      ctx.fillStyle = h.col; ctx.fillRect(0, 28, 24 * Math.min(1, left * 8000 / Math.max(3500, 8000 - (G.wave - 1) * 700)), 3); ctx.restore(); ax += 36; }
     if (G.boom.length > (LOW ? 14 : 40)) G.boom.splice(0, G.boom.length - (LOW ? 14 : 40));
     G.boom = G.boom.filter(e => {
       const u = (t - e.t) / 600; if (u >= 1) return false;

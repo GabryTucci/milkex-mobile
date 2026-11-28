@@ -359,3 +359,8 @@ html.noanim #navq span,html.noanim #navq .o{animation:none!important}
 .screen:has(.editor){height:var(--vvh,100%)!important;bottom:auto!important}
 
 .labhint .hl{display:none}:root[data-theme="light"] .labhint .hl{display:inline}:root[data-theme="light"] .labhint .hd{display:none}
+html.ucanon .labhint{display:none!important}
+.labhint{animation:hintOut .6s ease 6s forwards}@keyframes hintOut{to{opacity:0}}
+.screen.lab .bar .hl{display:none}:root[data-theme="light"] .screen.lab .bar .hl{display:inline}:root[data-theme="light"] .screen.lab .bar .hd{display:none}
+.status .waitg{margin:0 .35rem 0 .6rem}
+.status:has(.waitg){padding-right:1.1rem}

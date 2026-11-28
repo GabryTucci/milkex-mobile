@@ -611,7 +611,10 @@ function editScreen(p, path) {
   const save = h("button", { class: "round hot", "aria-label": "Salva", disabled: true, onclick: () => doSave() }, icon("check"));
   const ins = s => { const a = ta.selectionStart, b = ta.selectionEnd; ta.setRangeText(s, a, b, "end"); if (s.endsWith("}") && s.includes("{}")) { ta.selectionStart = ta.selectionEnd = a + s.indexOf("{}") + 1; } ta.focus(); ta.dispatchEvent(new Event("input")); };
   const keys = h("div", { class: "keys" }, ["\\", "{}", "$$", "[]", "^", "_", "&", "%", "\\frac{}", "\\begin{}", "\\item "].map(k =>
-    h("button", { onpointerdown: e => { e.preventDefault(); ins(k); } }, k.trim())));
+    // il tasto scrive solo con un tocco fermo: trascinando la barra per scorrerla non inserisce nulla
+    h("button", { onpointerdown: e => { e.preventDefault(); e.currentTarget._x = e.clientX; },
+      onpointerup: e => { if (Math.abs(e.clientX - (e.currentTarget._x ?? 1e9)) < 10) ins(k); e.currentTarget._x = null; },
+      onpointercancel: e => { e.currentTarget._x = null; } }, k.trim())));
   ta.oninput = () => { save.disabled = ta.value === orig; };
   const scr = h("div", { class: "screen" },
     h("div", { class: "bar" }, h("button", { class: "round", "aria-label": "Indietro", onclick: () => leave() }, backIcon()),
@@ -805,7 +808,7 @@ function svgEl(markup, cows) {
 function labScreen() {
   return h("div", { class: "screen lab" },
     h("div", { class: "bar" }, h("button", { class: "round", "aria-label": "Indietro", onclick: () => history.back() }, backIcon()),
-      h("h1", {}, document.documentElement.dataset.theme === "dark" ? "Mumù" : "Mimì", h("small", {}, document.documentElement.dataset.theme === "dark" ? "nel mondo astronomico" : "nel mondo quantistico")), themeButton()),
+      h("h1", {}, h("span", { class: "hd" }, "Mumù"), h("span", { class: "hl" }, "Mimì"), h("small", {}, h("span", { class: "hd" }, "nel mondo astronomico"), h("span", { class: "hl" }, "nel mondo quantistico"))), themeButton()),
     h("div", { class: "labhint" }, h("span", { class: "hd" }, "Prendi la mucca e lanciala"), h("span", { class: "hl" }, "Strumenti in basso a destra · ? per la guida")));
 }
 
