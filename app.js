@@ -374,15 +374,54 @@ function viewerScreen(p) {
         if (Object.values(lines).some(l => RX.test(l.replace(/\s+/g, " ").trim()))) tocPage = i;
       }
     }
+    // prima i segnalibri del PDF (hyperref); altrimenti le voci lette dall'indice stampato
+    const out = await doc.getOutline().catch(() => null);
+    if (out?.length) return outlineSheet(out);
+    const items = tocPage ? await printedToc(tocPage) : [];
+    if (items.length) return outlineSheet(items);
     if (tocPage) return jump([tocPage - 1, { name: "Fit" }]);
-    // nessun indice stampato: segnalibri del PDF, se ci sono
-    const out = await doc.getOutline();
-    if (!out?.length) return toast("Questo PDF non ha un indice");
-    outlineSheet(out);
+    toast("Questo PDF non ha un indice");
+  }
+  // righe del PDF di una pagina: [{ y, s }] dall'alto in basso
+  async function pageLines(n) {
+    const tc = await (await doc.getPage(n)).getTextContent(), L = {};
+    tc.items.forEach(it => { const y = Math.round(it.transform[5]); (L[y] = L[y] || []).push(it); });
+    return Object.keys(L).map(Number).sort((a, b) => b - a).map(y => ({ y, s: L[y].sort((p, q) => p.transform[4] - q.transform[4]).map(i => i.str).join(" ").replace(/\s+/g, " ").trim() }));
+  }
+  let tocItems = null;
+  async function printedToc(start) {
+    if (tocItems) return tocItems;
+    const RX = /^((\d+(\.\d+)*)\s+)?(.+?)[\s.]*?(\d+)$/, items = [];
+    // solo il blocco di righe subito dopo il titolo "Indice", finché le righe hanno la forma "1.2 Titolo .... 5"
+    const HEAD = /^(indice( generale)?|sommario|contents|table of contents|inhaltsverzeichnis|table des matières|índice)$/i;
+    let on = false, done = false;
+    for (let n = start; n <= Math.min(doc.numPages, start + 3) && !done; n++) {
+      for (const { s } of await pageLines(n)) {
+        if (!on) { if (HEAD.test(s)) on = true; continue; }
+        const m = s.match(RX);
+        if (!m || !/[A-Za-zÀ-ÿ]/.test(m[4]) || m[4].length > 90) { if (items.length && !/^\d+$/.test(s)) { done = true; break; } continue; }
+        const title = m[4].replace(/[\s.]+$/, "");
+        items.push({ title: (m[2] ? m[2] + "  " : "") + title, num: m[2], name: title, lvl: m[2] ? m[2].split(".").length - 1 : 0 });
+      }
+      on = on && !done;
+    }
+    // ogni voce punta alla pagina dove compare il suo titolo (dopo l'indice)
+    const norm = s => s.toLowerCase().replace(/[^a-z0-9à-ÿ]/g, "");
+    let from = start;
+    for (const it of items) {
+      const want = norm(it.name);
+      for (let n = from; n <= doc.numPages && it.page == null; n++) {
+        const ls = await pageLines(n);
+        const hit = ls.find(l => { const k = norm(l.s); return k.endsWith(want) && k.length <= want.length + 8 && !(n === start && /\d$/.test(l.s)); });
+        if (hit) { it.page = n; it.y = hit.y; from = n; }
+      }
+      it.dest = it.page ? [it.page - 1, { name: "XYZ" }, 0, it.y + 14] : null;
+    }
+    return tocItems = items.filter(i => i.dest);
   }
   function outlineSheet(out) {
     const box = h("div", { class: "outline" });
-    const add = (items, lvl) => items.forEach(o => { box.append(h("button", { class: "oitem", style: `padding-left:${0.9 + lvl * 1.1}rem`, onclick: () => { close(); jump(o.dest); } }, o.title)); if (lvl < 1) add(o.items || [], lvl + 1); });
+    const add = (items, lvl) => items.forEach(o => { const l = o.lvl ?? lvl; box.append(h("button", { class: "oitem", style: `padding-left:${0.9 + l * 1.1}rem`, onclick: () => { close(); jump(o.dest); } }, o.title)); if (lvl < 1) add(o.items || [], lvl + 1); });
     add(out, 0);
     const back = h("div", { class: "sheet-back" }), sh = h("div", { class: "sheet" }, h("div", { class: "grab" }), h("h3", {}, "Indice"), box);
     const close = () => { sh.classList.add("out"); back.classList.add("out"); setTimeout(() => { sh.remove(); back.remove(); }, 280); };
@@ -475,9 +514,10 @@ function statusBox(scr) {
   const t = h("div", { class: "t" }), box = h("div", { class: "status" }, logo("spin"), t);
   scr.append(box);
   return {
-    set(main, sub, bar = true) { t.replaceChildren(h("b", {}, main), sub ? h("small", {}, sub) : "", bar ? h("div", { class: "bar2" }, h("i")) : ""); },
+    set(main, sub, bar = true) { t.replaceChildren(h("b", {}, main), sub ? h("small", {}, sub) : "", bar ? h("div", { class: "bar2" }, h("i")) : "");
+      if (bar && window.MX_GAME_OPEN && !box.querySelector(".waitg")) box.append(h("button", { class: "waitg", onclick: () => window.MX_GAME_OPEN() }, "Gioca")); },
     end(kind, main, sub, extra) {
-      box.classList.add(kind); box.firstChild.replaceWith(icon(kind === "ok" ? "check" : "close"));
+      box.querySelector(".waitg")?.remove(); box.classList.add(kind); box.firstChild.replaceWith(icon(kind === "ok" ? "check" : "close"));
       t.replaceChildren(h("b", {}, main), sub ? h("small", {}, sub) : "", extra || "");
       box.append(h("button", { class: "round x", onclick: () => close() }, icon("close")));
       const close = () => { box.classList.add("out"); setTimeout(() => box.remove(), 350); };
@@ -504,7 +544,7 @@ async function compile(p, scr) {
         break;
       } catch (e) { if (i >= 6 || e.status !== 404) throw e; await new Promise(r => setTimeout(r, 3000)); }
     }
-    st.set("GitHub sta compilando…", "Di solito ci vogliono 1–2 minuti. Puoi intanto leggere il PDF.");
+    st.set("GitHub sta compilando…", "Di solito ci vogliono 1–2 minuti. Puoi intanto leggere il PDF o giocare.");
     let run = null;
     while (true) {
       await new Promise(r => setTimeout(r, 5000));
@@ -573,7 +613,7 @@ function editScreen(p, path) {
   const scr = h("div", { class: "screen" },
     h("div", { class: "bar" }, h("button", { class: "round", "aria-label": "Indietro", onclick: () => leave() }, backIcon()),
       h("h1", {}, path.split("/").pop(), h("small", {}, p.info?.name || p.name)), save),
-    ta, keys);
+    keys, ta);
   const leave = async () => {
     if (ta.value !== orig) {
       const v = await sheet("Modifiche non salvate", "Vuoi salvarle su GitHub prima di uscire?", [{ label: "Salva", value: "s" }, { label: "Esci senza salvare", value: "x", ghost: true }]);

@@ -4,7 +4,9 @@
    Comandi: ← → o A D per muoversi, Spazio per sparare; con mouse o dito la mucca segue il puntatore e spara da sola.
    Record personale salvato sul computer; classifica di tutti gli utenti di MILKeX su GitHub. */
 (() => {
-  if (!document.querySelector("main")) return;
+  if (window.MX_GAME_OPEN) return;
+  // fuori dalla home (editor, AI) il gioco c'è solo per le attese: niente pulsante fisso, si apre da "Gioca nell'attesa"
+  if (!document.querySelector("main") && !window.MX_PLAYGROUND) document.documentElement.classList.add("mxwaitonly");
   const dark = () => document.documentElement.dataset.theme === "dark";
   const css = document.createElement("style");
   css.textContent = `
@@ -13,7 +15,9 @@
 .gamebtn:hover{transform:translateY(-2px)}.gamebtn svg{width:42px;height:36px}
 .gamebtn.on{background:#f2914f}
 :root:not([data-theme="dark"]) .gamebtn,html.noanim .gamebtn{display:none}
+html.mxwaitonly .gamebtn{display:none}
 html.mxplaying .gamebtn{display:grid!important;z-index:8100}
+html.mxplaying #offline{display:none!important}
 @media (max-width:699px){.gamebtn{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:48px;height:44px;border-radius:14px}.gamebtn svg{width:32px;height:28px}}
 .mxgame{position:fixed;inset:0;z-index:8000;background:#0b0814;touch-action:none;cursor:crosshair}
 .mxgame[hidden]{display:none}
@@ -86,6 +90,9 @@ html.mxplaying .gamebtn{display:grid!important;z-index:8100}
   box.innerHTML = '<canvas></canvas><div class="mxhud"><span>Punti <b id="gS">0</b></span><span id="gL" class="lives"></span><span>Record <b id="gR">0</b></span></div><div class="mxover" id="gO"></div>';
   document.body.append(box);
   const cv = box.querySelector("canvas"), ctx = cv.getContext("2d"), over = box.querySelector("#gO");
+  // telefoni: niente bagliori (shadowBlur è la parte più pesante del disegno) e testo pre-impostato
+  const LOW = matchMedia("(pointer:coarse)").matches || innerWidth < 700;
+  if (LOW) Object.defineProperty(ctx, "shadowBlur", { set() { }, get() { return 0; } });
   let W = 0, H = 0, D = 1;
   const size = () => { D = Math.min(innerWidth < 700 ? 1.5 : 2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * D; cv.height = H * D; };
   addEventListener("resize", () => { if (!box.hidden) size(); });
@@ -127,7 +134,7 @@ html.mxplaying .gamebtn{display:grid!important;z-index:8100}
   const rec = () => { try { return +localStorage.getItem("milkex.invaders") || 0; } catch { return 0; } };
   function newGame() {
     G = { ship: { x: W / 2, w: 46 }, shots: [], bombs: [], aliens: [], score: 0, lives: 3, wave: 0, dir: 1, speed: .03, last: 0, cool: 0,
-      keys: {}, ptr: null, over: false, boom: [], drops: [], fx: {}, stars: Array.from({ length: 160 }, () => [Math.random() * W, Math.random() * H, Math.random() * 1.3 + .2]) };
+      keys: {}, ptr: null, over: false, boom: [], drops: [], fx: {}, stars: Array.from({ length: LOW ? 70 : 160 }, () => [Math.random() * W, Math.random() * H, Math.random() * 1.3 + .2]) };
     nextWave();
     over.innerHTML = ""; hud();
   }
@@ -283,10 +290,11 @@ html.mxplaying .gamebtn{display:grid!important;z-index:8100}
     for (const k in G.fx) { const h = HELPS.find(x => x.id === k), left = Math.max(0, (G.fx[k] - t) / 8000);
       ctx.save(); ctx.translate(ax, H - 40); ctx.strokeStyle = h.col; ctx.lineWidth = 1.8; ctx.lineCap = ctx.lineJoin = "round"; ctx.stroke(h.p);
       ctx.fillStyle = h.col; ctx.fillRect(0, 28, 24 * left, 3); ctx.restore(); ax += 36; }
+    if (G.boom.length > (LOW ? 14 : 40)) G.boom.splice(0, G.boom.length - (LOW ? 14 : 40));
     G.boom = G.boom.filter(e => {
       const u = (t - e.t) / 600; if (u >= 1) return false;
       ctx.fillStyle = e.c; ctx.globalAlpha = 1 - u;
-      for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283, r = u * 34; ctx.fillRect(e.x + Math.cos(a) * r - 2, e.y + Math.sin(a) * r - 2, 4, 4); }
+      const nk = LOW ? 8 : 14; for (let k = 0; k < nk; k++) { const a = k / nk * 6.283, r = u * 34; ctx.fillRect(e.x + Math.cos(a) * r - 2, e.y + Math.sin(a) * r - 2, 4, 4); }
       if (e.n) { ctx.font = "italic 13px 'Latin Modern',serif"; ctx.textAlign = "center"; ctx.fillText(HELPS.some(h => h.name === e.n) ? e.n + "!" : "capito!", e.x, e.y - 18 - u * 20); }
       ctx.globalAlpha = 1; return true;
     });

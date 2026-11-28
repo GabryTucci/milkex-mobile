@@ -659,6 +659,7 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
   // presa e lancio: si trascina la mucca e la si lascia con una velocità
   addEventListener("pointerdown", e => {
     if (light() || off() || !AST.init || document.querySelector(".mxgame:not([hidden])")) return;
+    if (e.target.closest && e.target.closest(".cowhelp,.cowdock,button,a,input,.bar")) return;
     if (Math.hypot(e.clientX - AST.x, e.clientY - AST.y) > (e.pointerType === "touch" ? 60 : 46)) return;
     e.preventDefault(); e.stopPropagation();
     AST.drag = { hist: [[e.clientX, e.clientY, performance.now()]] };
@@ -719,7 +720,7 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
 
   // sul telefono: un dito appoggiato sulla mucca non fa scorrere la pagina
   addEventListener("touchstart", e => {
-    if (off() || e.touches.length !== 1) return;
+    if (off() || e.touches.length !== 1 || (e.target.closest && e.target.closest(".cowhelp,button,a,input,.bar"))) return;
     const x = e.touches[0].clientX, y = e.touches[0].clientY, c = window.MILK_COW;
     const near = !light() && AST.init && Math.hypot(x - AST.x, y - AST.y) < 60;
     if (near) e.preventDefault();

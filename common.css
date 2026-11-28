@@ -160,8 +160,8 @@ body { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inse
 #splash .sp-logo{filter:none!important;animation:spBreath 2.4s ease-in-out 3.2s infinite}
 @keyframes spBreath{0%,100%{transform:none}50%{transform:scale(1.04)}}
 #splash .sp-drop{isolation:isolate}
-#splash .sp-drop::before{content:"";position:absolute;inset:-14%;border-radius:50%;z-index:-1;pointer-events:none;
-  background:radial-gradient(circle,rgba(240,136,74,.28) 0%,rgba(123,79,214,.22) 45%,rgba(123,79,214,0) 70%);
+#splash .sp-drop::before{content:"";position:absolute;inset:-60%;border-radius:50%;z-index:-1;pointer-events:none;
+  background:radial-gradient(circle,rgba(150,110,220,.26) 28%,rgba(160,100,170,.11) 42%,rgba(120,80,150,.04) 56%,rgba(120,80,150,0) 70%);
   opacity:0;animation:spGlowIn .8s ease 1.2s forwards,spGlow 2.4s ease-in-out 3.2s infinite}
 @keyframes spGlowIn{to{opacity:.8}}
 @keyframes spGlow{0%,100%{opacity:.8}50%{opacity:1}}

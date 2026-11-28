@@ -122,9 +122,16 @@ ${still ? "#splash *{animation:none!important}#splash .sp-name,#splash .sp-sub,#
       ctx.save(); ctx.translate(cx, cy); ctx.scale(S, S); ctx.translate(-128, -128);
       const pop = 1 + (1 - logoIn) * .06; ctx.translate(128, 128); ctx.scale(pop, pop); ctx.translate(-128, -128);
       ctx.globalAlpha = logoIn;
-      if (dark) { ctx.shadowColor = "rgba(196,168,255,.6)"; ctx.shadowBlur = 40 + 10 * Math.sin(t * .003); }
+      if (dark) {   // alone morbido nei colori dell'anello, che sfuma nel cielo invece di staccarsi
+        const br = 1 + .04 * Math.sin(t * .003);
+        const hg = ctx.createRadialGradient(128, 128, 112, 128, 128, 230 * br);
+        hg.addColorStop(0, "rgba(150,110,220,.30)"); hg.addColorStop(.35, "rgba(160,100,170,.13)");
+        hg.addColorStop(.7, "rgba(120,80,150,.04)"); hg.addColorStop(1, "rgba(120,80,150,0)");
+        ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(128, 128, 232 * br, 0, 6.283); ctx.fill();
+        ctx.shadowColor = "rgba(8,5,16,.55)"; ctx.shadowBlur = 26; ctx.shadowOffsetY = 6;
+      }
       ctx.fillStyle = "#1d1726"; ctx.beginPath(); ctx.arc(128, 128, 122, 0, 6.283); ctx.fill();
-      ctx.shadowBlur = 0;
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       ctx.drawImage(L, 0, 0, 256, 256);
       // anello del logo che si disegna
       const ring = sm((t - 1450) / 800);
