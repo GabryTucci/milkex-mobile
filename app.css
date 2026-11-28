@@ -355,3 +355,5 @@ html.noanim #navq span,html.noanim #navq .o{animation:none!important}
   radial-gradient(1.5px 1.5px at 84% 46%,rgba(214,200,255,.5),transparent 70%),radial-gradient(1px 1px at 33% 72%,rgba(255,255,255,.35),transparent 70%),
   radial-gradient(ellipse 80% 40% at 70% 0%,rgba(122,79,208,.16),transparent 70%),#100c1b!important}
 :root[data-theme="light"] #splash{background:linear-gradient(rgba(29,23,38,.045) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,rgba(29,23,38,.045) 1px,transparent 1px) 0 0/24px 24px,#f6f1e8!important}
+
+.screen:has(.editor){height:var(--vvh,100%)!important;bottom:auto!important}

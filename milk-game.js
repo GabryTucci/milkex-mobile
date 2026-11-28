@@ -15,6 +15,14 @@
 .gamebtn:hover{transform:translateY(-2px)}.gamebtn svg{width:42px;height:36px}
 .gamebtn.on{background:#f2914f}
 :root:not([data-theme="dark"]) .gamebtn,html.noanim .gamebtn{display:none}
+.mxwait{display:none;position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top));transform:translateX(-50%);z-index:8150;align-items:center;gap:10px;
+  padding:8px 10px 8px 14px;border-radius:999px;background:rgba(26,21,41,.92);border:1px solid rgba(196,168,255,.3);color:#efeaf8;font:500 13px system-ui,sans-serif;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+html.mxplaying .mxwait{display:flex}
+.mxwait i{width:12px;height:12px;border-radius:50%;border:2px solid #f2914f;border-top-color:transparent;animation:mxsp .8s linear infinite}
+@keyframes mxsp{to{transform:rotate(360deg)}}
+.mxwait.done{border-color:#7fe07a;animation:mxpop .4s ease}.mxwait.ko{border-color:#ff5a6e}
+.mxwait button{border:0;border-radius:999px;padding:5px 12px;background:#f2914f;color:#1d1222;font-weight:600;cursor:pointer}
+@keyframes mxpop{50%{transform:translateX(-50%) scale(1.08)}}
 html.mxwaitonly .gamebtn{display:none}
 html.mxplaying .gamebtn{display:grid!important;z-index:8100}
 html.mxplaying #offline{display:none!important}
@@ -368,6 +376,21 @@ html.mxplaying #offline{display:none!important}
   // MILKeX Mobile: il gioco parte dalla sezione Giochi; il pulsante serve solo per uscire
   if (window.MX_PLAYGROUND) setInterval(() => { btn.style.display = box.hidden ? "none" : ""; }, 400);
   window.MX_GAME_OPEN = () => { if (box.hidden) btn.click(); };
+  window.MX_GAME_CLOSE = () => { if (!box.hidden) btn.click(); };
+  // mentre si gioca nell'attesa: una pillola in alto dice a che punto è la compilazione e avvisa quando ha finito
+  let pill = null;
+  window.MX_WAIT_STATUS = (text, done, ok = true) => {
+    if (!pill) { pill = document.createElement("div"); pill.className = "mxwait"; document.body.append(pill); }
+    if (text == null) { pill.remove(); pill = null; return; }
+    pill.className = "mxwait" + (done ? (ok ? " done" : " ko") : "");
+    pill.innerHTML = (done ? "" : "<i></i>") + "<span></span>" + (done ? "<button>Vedi</button>" : "");
+    pill.querySelector("span").textContent = text;
+    if (done) {
+      pill.querySelector("button").onclick = () => { window.MX_GAME_CLOSE(); window.MX_WAIT_STATUS(null); };
+      if (!box.hidden) try { navigator.vibrate && navigator.vibrate([80, 60, 80]); } catch { }
+      const me = pill; setTimeout(() => { if (pill === me && box.hidden) window.MX_WAIT_STATUS(null); }, 4000);
+    }
+  };
   // apertura e chiusura con il velo dei cambi di schermata: atomo (tema chiaro) o pianeti attorno al sole (tema scuro)
   let busy = false;
   const veil = swap => {

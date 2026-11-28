@@ -170,7 +170,8 @@ function show(screen, back = false) {
 }
 function go(make) { stack.push(make); show(make()); history.pushState({ d: stack.length }, ""); }
 function goBack() { if (stack.length > 1) { stack.pop(); show(stack[stack.length - 1](), true); } }
-addEventListener("popstate", () => goBack());
+let SHEET_CLOSE = null;   // un pannello aperto: la freccia indietro chiude quello, non la schermata
+addEventListener("popstate", () => { if (SHEET_CLOSE) return SHEET_CLOSE(); if (window.MX_GAME_CLOSE && document.documentElement.classList.contains("mxplaying")) { window.MX_GAME_CLOSE(); history.pushState({ d: stack.length }, ""); return; } goBack(); });
 
 function sheet(title, text, buttons) {
   return new Promise(res => {
@@ -421,11 +422,12 @@ function viewerScreen(p) {
   }
   function outlineSheet(out) {
     const box = h("div", { class: "outline" });
-    const add = (items, lvl) => items.forEach(o => { const l = o.lvl ?? lvl; box.append(h("button", { class: "oitem", style: `padding-left:${0.9 + l * 1.1}rem`, onclick: () => { close(); jump(o.dest); } }, o.title)); if (lvl < 1) add(o.items || [], lvl + 1); });
+    const add = (items, lvl) => items.forEach(o => { const l = o.lvl ?? lvl; box.append(h("button", { class: "oitem", style: `padding-left:${0.9 + l * 1.1}rem`, onclick: () => { history.back(); jump(o.dest); } }, o.title)); if (lvl < 1) add(o.items || [], lvl + 1); });
     add(out, 0);
     const back = h("div", { class: "sheet-back" }), sh = h("div", { class: "sheet" }, h("div", { class: "grab" }), h("h3", {}, "Indice"), box);
-    const close = () => { sh.classList.add("out"); back.classList.add("out"); setTimeout(() => { sh.remove(); back.remove(); }, 280); };
-    back.onclick = close;
+    const close = () => { SHEET_CLOSE = null; sh.classList.add("out"); back.classList.add("out"); setTimeout(() => { sh.remove(); back.remove(); }, 280); };
+    back.onclick = () => history.back();
+    SHEET_CLOSE = close; history.pushState({ sheet: 1 }, "");
     document.body.append(back, sh);
   }
   scr.toc = goToc;
@@ -514,9 +516,10 @@ function statusBox(scr) {
   const t = h("div", { class: "t" }), box = h("div", { class: "status" }, logo("spin"), t);
   scr.append(box);
   return {
-    set(main, sub, bar = true) { t.replaceChildren(h("b", {}, main), sub ? h("small", {}, sub) : "", bar ? h("div", { class: "bar2" }, h("i")) : "");
+    set(main, sub, bar = true) { window.MX_WAIT_STATUS && window.MX_WAIT_STATUS(main + (sub && /^\d+:\d\d/.test(sub) ? " " + sub.split(" ·")[0] : "")); t.replaceChildren(h("b", {}, main), sub ? h("small", {}, sub) : "", bar ? h("div", { class: "bar2" }, h("i")) : "");
       if (bar && window.MX_GAME_OPEN && !box.querySelector(".waitg")) box.append(h("button", { class: "waitg", onclick: () => window.MX_GAME_OPEN() }, "Gioca")); },
     end(kind, main, sub, extra) {
+      window.MX_WAIT_STATUS && window.MX_WAIT_STATUS(main, true, kind === "ok");
       box.querySelector(".waitg")?.remove(); box.classList.add(kind); box.firstChild.replaceWith(icon(kind === "ok" ? "check" : "close"));
       t.replaceChildren(h("b", {}, main), sub ? h("small", {}, sub) : "", extra || "");
       box.append(h("button", { class: "round x", onclick: () => close() }, icon("close")));
@@ -804,4 +807,11 @@ function labScreen() {
     h("div", { class: "bar" }, h("button", { class: "round", "aria-label": "Indietro", onclick: () => history.back() }, backIcon()),
       h("h1", {}, document.documentElement.dataset.theme === "dark" ? "Mumù" : "Mimì", h("small", {}, document.documentElement.dataset.theme === "dark" ? "nel mondo astronomico" : "nel mondo quantistico")), themeButton()),
     h("div", { class: "labhint" }, document.documentElement.dataset.theme === "dark" ? "Prendi la mucca e lanciala" : "Strumenti in basso a destra · ? per la guida"));
+}
+
+// tastiera aperta: la schermata si adatta allo spazio visibile, così intestazione e simboli restano sopra la tastiera
+if (window.visualViewport) {
+  const fit = () => { const vv = visualViewport, ed = document.querySelector(".screen .editor"); if (!ed) { document.documentElement.style.removeProperty("--vvh"); return; }
+    document.documentElement.style.setProperty("--vvh", vv.height + "px"); if (scrollY) scrollTo(0, 0); };
+  visualViewport.addEventListener("resize", fit); visualViewport.addEventListener("scroll", fit);
 }
