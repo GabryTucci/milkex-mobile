@@ -364,3 +364,5 @@ html.ucanon .labhint{display:none!important}
 .screen.lab .bar .hl{display:none}:root[data-theme="light"] .screen.lab .bar .hl{display:inline}:root[data-theme="light"] .screen.lab .bar .hd{display:none}
 .status .waitg{margin:0 .35rem 0 .6rem}
 .status:has(.waitg){padding-right:1.1rem}
+/* barra in basso: pulsanti tondi come la barra, con margine uguale tutto intorno */
+.dock{padding:.5rem!important;gap:.5rem!important}.dock button,.dock button.main{border-radius:999px!important}

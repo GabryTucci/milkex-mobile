@@ -15,7 +15,7 @@
 .gamebtn:hover{transform:translateY(-2px)}.gamebtn svg{width:42px;height:36px}
 .gamebtn.on{background:#f2914f}
 :root:not([data-theme="dark"]) .gamebtn,html.noanim .gamebtn{display:none}
-.mxwait{display:none;position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8150;align-items:center;gap:8px;
+.mxwait{display:none;position:fixed;left:50%;top:var(--mxwt,64px);transform:translateX(-50%);z-index:8150;align-items:center;gap:8px;
   padding:4px 6px 4px 10px;font-size:11px!important;opacity:.85;border-radius:999px;background:rgba(26,21,41,.92);border:1px solid rgba(196,168,255,.3);color:#efeaf8;font:500 13px system-ui,sans-serif;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 html.mxplaying .mxwait{display:flex}
 .mxwait.done{opacity:1}.mxwait button{padding:3px 10px!important;font-size:11px}
@@ -36,6 +36,7 @@ html.mxplaying #offline{display:none!important}
   font-family:"Geist Mono",ui-monospace,monospace;font-size:14px;pointer-events:none}
 .mxhud{padding-top:calc(14px + env(safe-area-inset-top))!important}
 @media (display-mode:standalone){.mxhud{padding-top:max(36px,calc(14px + env(safe-area-inset-top)))!important}}   /* iPad/iPhone come app: sotto la barra di stato */
+.mxhud{display:grid!important;grid-template-columns:1fr auto 1fr}.mxhud>span:last-child{justify-self:end}   /* vite sempre al centro */
 .mxhud .lives{display:flex;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(26,21,41,.85);border:1px solid rgba(239,234,248,.14)}
 .mxhud .lives svg{width:30px;height:25px;transition:opacity .3s,filter .3s}
 .mxhud .lives svg.off{opacity:.22;filter:grayscale(1)}
@@ -155,7 +156,7 @@ html.mxplaying #offline{display:none!important}
     const gx = Math.min(130, (W - 80) / cols);
     G.aliens = [];
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) G.aliens.push({
-      x: 60 + c * gx + gx / 2, y: 90 + r * 74, k: SCARY[(r * cols + c + G.wave * 5) % SCARY.length], ph: Math.random() * 6,
+      x: 60 + c * gx + gx / 2, y: (LOW ? 118 : 104) + r * 74, k: SCARY[(r * cols + c + G.wave * 5) % SCARY.length], ph: Math.random() * 6,
       pts: (rows - r) * 10 });
     G.speed = .03 + G.wave * .016 + Math.max(0, G.wave - 4) * .01; G.dir = 1;
   }
@@ -386,6 +387,7 @@ html.mxplaying #offline{display:none!important}
     if (!pill) { pill = document.createElement("div"); pill.className = "mxwait"; document.body.append(pill); }
     if (text == null) { pill.remove(); pill = null; return; }
     pill.className = "mxwait" + (done ? (ok ? " done" : " ko") : "");
+    { const l = box.querySelector(".lives"); if (l) pill.style.setProperty("--mxwt", (l.getBoundingClientRect().bottom + 6) + "px"); }   // subito sotto le vite
     pill.innerHTML = (done ? "" : "<i></i>") + "<span></span>" + (done ? "<button>Vedi</button>" : "");
     pill.querySelector("span").textContent = text;
     if (done) {
