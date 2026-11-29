@@ -25,6 +25,7 @@ html.mxplaying .mxwait{display:flex}
 .mxwait button{border:0;border-radius:999px;padding:5px 12px;background:#f2914f;color:#1d1222;font-weight:600;cursor:pointer}
 @keyframes mxpop{50%{transform:translateX(-50%) scale(1.08)}}
 html.mxwaitonly .gamebtn{display:none}
+body:has(#splash:not(.out)) .gamebtn{display:none!important}   /* niente pulsante del gioco durante l'animazione di avvio */
 html.mxplaying .gamebtn{display:grid!important;z-index:8100}
 html.mxplaying #offline{display:none!important}
 @media (max-width:699px){.gamebtn{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:48px;height:44px;border-radius:14px}.gamebtn svg{width:32px;height:28px}}
@@ -313,7 +314,7 @@ html.mxplaying #offline{display:none!important}
   }
   // ---------- fine partita, record e classifica ----------
   // MILKeX Mobile: la stessa classifica, letta e scritta direttamente su GitHub (issue "classifica")
-  const MX_REPO = "GabryTucci/Milkex";
+  const MX_REPO = "GabryTucci/MILKeX";
   async function ghScore(score) {
     const tok = window.MX_GH_TOKEN(), H = { Authorization: "Bearer " + tok, Accept: "application/vnd.github+json" };
     const gh = (path, opt = {}) => fetch("https://api.github.com" + path, { ...opt, headers: { ...H, ...(opt.body ? { "Content-Type": "application/json" } : {}) } }).then(r => r.ok ? r.json() : Promise.reject(r.status));
