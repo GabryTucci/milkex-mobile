@@ -73,7 +73,7 @@ async function gh(path, opt = {}) {
   if (!r.ok) throw Object.assign(new Error(j.message || "GitHub ha risposto " + r.status), { status: r.status });
   return j;
 }
-const isLatex = r => (r.language || "").toLowerCase() === "tex" || /progetto latex|milkex/i.test(r.description || "") && !/milkex-(mobile|simulazioni|biblioteca)|^milkex$/i.test(r.name);
+const isLatex = r => (r.language || "").toLowerCase() === "tex" || /progetto latex|milkex/i.test(r.description || "") && !/^milkex(-[a-z]+)?$/i.test(r.name);
 
 async function loadMe() {
   const me = await gh("/user");
@@ -97,7 +97,7 @@ async function listProjects() {
     const page = await gh(`/user/repos?per_page=100&page=${p}&sort=pushed&affiliation=owner,collaborator,organization_member`);
     repos = repos.concat(page); if (page.length < 100) break;
   }
-  repos = repos.filter(r => !/^milkex(-mobile|-simulazioni)?$/i.test(r.name));
+  repos = repos.filter(r => !/^milkex(-[a-z]+)?$/i.test(r.name) || r.name.toLowerCase() === HUB_NAME);
   const me = store.get("me") || {};
   const hubs = repos.filter(r => r.name.toLowerCase() === HUB_NAME && r.owner.login === me.login);
   repos = repos.filter(r => !hubs.includes(r));
@@ -130,7 +130,16 @@ async function listProjects() {
         pdfRef: ref, hub: true, pushed: r.pushed_at, latex: true, info, perm: r.permissions || {} };
     })));
   }
-  const list = out.filter(p => p.latex).map(withFresh);
+  // lo stesso progetto può stare sia nel repository unico (ramo vecchio) sia in un suo repository: si tiene una copia sola,
+  // quella del repository (riconosciuta dall'id del progetto o, per i PDF più vecchi, dal nome), altrimenti la più recente
+  const key = p => p.info?.id || (p.owner + "/" + (p.info?.name || p.name)).toLowerCase();
+  const best = new Map();
+  for (const p of out.filter(p => p.latex)) {
+    const k = key(p), o = best.get(k);
+    const t = x => x.info?.compiledAt || Date.parse(x.pushed || 0) / 1000 || 0;
+    if (!o || (o.hub && !p.hub) || (o.hub === p.hub && t(p) > t(o))) best.set(k, p);
+  }
+  const list = [...best.values()].map(withFresh);
   store.set("projects", list);
   return list;
 }
@@ -445,6 +454,11 @@ function viewerScreen(p) {
     const [a, b] = e.touches, r = view.getBoundingClientRect();
     pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: zoom, s: 1,
       cx: (a.clientX + b.clientX) / 2 - r.left, cy: (a.clientY + b.clientY) / 2 - r.top, sl: view.scrollLeft, st: view.scrollTop };
+    // punto della pagina sotto le dita: dopo lo zoom resta lì (gli spazi tra le pagine non si ingrandiscono,
+    // quindi moltiplicare lo scorrimento per lo zoom porterebbe su un'altra pagina)
+    const y = pinch.st + pinch.cy, x = pinch.sl + pinch.cx;
+    const el = [...pages.children].find(c => c.dataset.n && c.offsetTop + c.offsetHeight > y) || pages.lastElementChild;
+    if (el) Object.assign(pinch, { el, ry: (y - el.offsetTop) / el.offsetHeight, rx: (x - el.offsetLeft) / el.offsetWidth });
   }, { passive: true });
   view.addEventListener("touchmove", e => {
     if (!pinch || e.touches.length !== 2) return;
@@ -461,7 +475,10 @@ function viewerScreen(p) {
     pages.style.transform = ""; zoom = nz;
     [...pages.children].forEach(d => { if (!d.dataset.n) return; const r = (parseFloat(d.style.height) / parseFloat(d.style.width)) || 1.414;
       d.style.width = baseW * zoom + "px"; d.style.height = baseW * zoom * r + "px"; d.dataset.w = ""; });
-    view.scrollLeft = (p0.sl + p0.cx) * k - p0.cx; view.scrollTop = (p0.st + p0.cy) * k - p0.cy;
+    if (p0.el) {
+      view.scrollTop = p0.el.offsetTop + p0.ry * p0.el.offsetHeight - p0.cy;
+      view.scrollLeft = p0.el.offsetLeft + p0.rx * p0.el.offsetWidth - p0.cx;
+    } else { view.scrollLeft = (p0.sl + p0.cx) * k - p0.cx; view.scrollTop = (p0.st + p0.cy) * k - p0.cy; }
     [...pages.children].forEach(d => { const r = d.getBoundingClientRect(); if (r.bottom > -600 && r.top < innerHeight + 600) draw(d); });
   });
   addEventListener("resize", () => { if (scr.isConnected && doc) { zoom = 1; layout(); } });
