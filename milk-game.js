@@ -31,6 +31,13 @@ html.mxplaying #offline{display:none!important}
 @media (max-width:699px){.gamebtn{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:48px;height:44px;border-radius:14px}.gamebtn svg{width:32px;height:28px}}
 .mxgame{position:fixed;inset:0;z-index:8000;background:#0b0814;touch-action:none;cursor:crosshair}
 .mxgame[hidden]{display:none}
+/* nell'attesa della compilazione: finestra più piccola sopra la pagina, così si vede che MILKeX sta ancora lavorando */
+.mxgame.mini{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1000px,72vw);height:min(700px,76vh);border-radius:20px;overflow:hidden;
+  border:1px solid rgba(239,234,248,.18);box-shadow:0 30px 90px rgba(0,0,0,.55),0 0 0 100vmax rgba(11,8,20,.28)}
+@media (max-width:699px){.mxgame.mini{width:94vw;height:72vh;top:auto;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%)}}
+.mxgame.mini .mxover{overflow:auto;padding:12px 0}.mxgame.mini .mxover>div{max-width:calc(100% - 24px);padding:18px 20px}
+.mxgame.mini .mxhud{padding-top:12px!important}
+html.mxplaying.mxmini{overflow:auto!important}
 #navq.mxveil{z-index:8200}
 .mxgame canvas{position:absolute;inset:0;width:100%;height:100%}
 .mxhud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:14px 22px;color:#efeaf8;
@@ -107,7 +114,7 @@ html.mxplaying #offline{display:none!important}
   const LOW = matchMedia("(pointer:coarse)").matches || innerWidth < 700;
   if (LOW) Object.defineProperty(ctx, "shadowBlur", { set() { }, get() { return 0; } });
   let W = 0, H = 0, D = 1;
-  const size = () => { D = Math.min(innerWidth < 700 ? 1.5 : 2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * D; cv.height = H * D; };
+  const size = () => { D = Math.min(innerWidth < 700 ? 1.5 : 2, devicePixelRatio || 1); W = box.clientWidth || innerWidth; H = box.clientHeight || innerHeight; cv.width = W * D; cv.height = H * D; };
   addEventListener("resize", () => { if (!box.hidden) size(); });
 
   // ---------- alieni: concetti di fisica e matematica che fanno paura ----------
@@ -380,7 +387,8 @@ html.mxplaying #offline{display:none!important}
   }
   // MILKeX Mobile: il gioco parte dalla sezione Giochi; il pulsante serve solo per uscire
   if (window.MX_PLAYGROUND) setInterval(() => { btn.style.display = box.hidden ? "none" : ""; }, 400);
-  window.MX_GAME_OPEN = () => { if (box.hidden) btn.click(); };
+  let mini = false;   // aperto da "Gioca nell'attesa": finestra ridotta
+  window.MX_GAME_OPEN = () => { if (box.hidden) { mini = !window.MX_PLAYGROUND; btn.click(); } };
   window.MX_GAME_CLOSE = () => { if (!box.hidden) btn.click(); };
   // mentre si gioca nell'attesa: una pillola in alto dice a che punto è la compilazione e avvisa quando ha finito
   let pill = null;
@@ -408,11 +416,13 @@ html.mxplaying #offline{display:none!important}
     setTimeout(() => { swap(); setTimeout(() => { v.classList.add("out"); setTimeout(() => { v.remove(); busy = false; }, 260); }, 380); }, 160);
   };
   btn.onclick = () => {
-    if (busy) return;
+    if (busy) { mini = false; return; }
     const open = box.hidden;
     btn.classList.toggle("on", open); document.documentElement.classList.toggle("mxplaying", open);
     veil(() => {
-      box.hidden = !open; document.documentElement.style.overflow = open ? "hidden" : "";
+      box.classList.toggle("mini", open && mini); document.documentElement.classList.toggle("mxmini", open && mini);
+      box.hidden = !open; document.documentElement.style.overflow = open && !mini ? "hidden" : "";
+      if (!open) mini = false;
       if (open) { size(); newGame(); G.over = true; start(); requestAnimationFrame(frame); }
     });
   };
@@ -423,7 +433,7 @@ html.mxplaying #offline{display:none!important}
     if ([" ", "ArrowLeft", "ArrowRight"].includes(e.key)) e.preventDefault();
   });
   addEventListener("keyup", e => { if (G) G.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
-  box.addEventListener("pointerdown", e => { if (e.target.closest(".mxover>div")) return; G.ptr = e.clientX; box.setPointerCapture(e.pointerId); });
-  box.addEventListener("pointermove", e => { if (G && G.ptr != null) G.ptr = e.clientX; });
+  box.addEventListener("pointerdown", e => { if (e.target.closest(".mxover>div")) return; G.ptr = e.clientX - box.getBoundingClientRect().left; box.setPointerCapture(e.pointerId); });
+  box.addEventListener("pointermove", e => { if (G && G.ptr != null) G.ptr = e.clientX - box.getBoundingClientRect().left; });
   box.addEventListener("pointerup", () => { if (G) G.ptr = null; });
 })();
