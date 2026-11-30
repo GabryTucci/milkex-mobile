@@ -28,6 +28,7 @@
       if (r.bottom < 60 || r.top > H - 10 || r.width < 120) continue;
       out.push({ a: r.left + 40, b: r.right - 40, y: () => tr.getBoundingClientRect().top + 1, kind: "row" });
     }
+    if (out.length) return out;      // con dei progetti la mucca vive solo lì: gli orbitali restano sfondo
     (window.MILK_SPOTS || []).forEach((s, i) => {
       if (s.off) return;
       const y = s.y - s.r * .55;
@@ -318,7 +319,10 @@
     window.MILK_JUMP = cow.jump ? (cow.jump.home ? "andata" : cow.jump.hot ? "ritorno" : "salto") : "";
     if (cow.kick && !cow.jump) {                      // colpita: salto immediato, senza prepararsi
       cow.kick = false;
-      const to = pickRoof(rs, cow.roof);
+      // sui progetti: livello subito sopra (il più vicino più in alto); sugli orbitali come prima
+      const y0 = cow.roof.y();
+      const up = cow.roof.kind === "row" ? rs.filter(r => r.kind === "row" && !same(r, cow.roof) && r.y() < y0 - 4).sort((a, b) => b.y() - a.y())[0] : null;
+      const to = cow.roof.kind === "row" ? up : pickRoof(rs, cow.roof);
       if (to) {
         const x1 = to.kind === "spot" ? (to.a + to.b) / 2 : Math.max(to.a, Math.min(to.b, cow.x + (Math.random() - .5) * 260));
         cow.dir = x1 >= cow.x ? 1 : -1;
@@ -744,8 +748,8 @@ html.ucanon,html.ucanon body{cursor:crosshair}
       <div><div class="hkick">MILKeX · laboratorio</div><h3>Il laboratorio di Mimì</h3><p class="hs">Quattro esperimenti di meccanica quantistica da fare tra un capitolo e l'altro.</p></div>
       <button class="hx" aria-label="Chiudi">×</button></div>
     <div class="hgrid">
-    ${row('<canvas class="hcow" width="320" height="240"></canvas>', "La mucca", "Cammina sui progetti e si riposa sugli orbitali. Colpita dai raggi gamma passa in uno stato eccitato su un altro orbitale, poi torna da sola a quello di partenza ed <b>emette un fotone mentre scende</b>.", "E₂ → E₁ + ħω", "#7a4fd0")}
-    ${row(BIG_SLING_SVG.replace(/id="ur([gh])"/g, 'id="urH$1"').replace(/url\(#ur([gh])\)/g, "url(#urH$1)"), "Cannone all'uranio", "Clic sull'icona: compare il cannone in basso al centro. La canna <b>segue il puntatore</b>: clicca o tocca dove vuoi sparare e un nucleo decade emettendo un raggio gamma. Colpita, salta eccitata su un altro orbitale, torna indietro ed emette un fotone.", "E = hν", "#3fb87a")}
+    ${row('<canvas class="hcow" width="320" height="240"></canvas>', "La mucca", "Vive sui progetti, come su livelli di energia (sugli orbitali solo se non hai progetti). Colpita dai raggi gamma salta <b>al livello subito sopra</b>, poi torna da sola a quello di partenza ed <b>emette un fotone mentre scende</b>.", "E₂ → E₁ + ħω", "#7a4fd0")}
+    ${row(BIG_SLING_SVG.replace(/id="ur([gh])"/g, 'id="urH$1"').replace(/url\(#ur([gh])\)/g, "url(#urH$1)"), "Cannone all'uranio", "Clic sull'icona: compare il cannone in basso al centro. La canna <b>segue il puntatore</b>: clicca o tocca dove vuoi sparare e un nucleo decade emettendo un raggio gamma. Colpita, salta eccitata al progetto subito sopra, torna indietro ed emette un fotone.", "E = hν", "#3fb87a")}
     ${row(boxSvg(true), "Scatola di Schrödinger", "<b>Trascinala sulla mucca</b> per chiuderla dentro: così non disturba mentre studi. Un clic sulla scatola la apre e la mucca esce.", "|ψ⟩ = α|viva⟩ + β|morta⟩", "#b98048")}
     ${row(scanSvg, "Scanner a raggi X", "Compare quando la mucca è nella scatola. <b>Passalo sopra</b>: vedi dentro solo la parte che copri. Ogni passaggio è una nuova misura: viva o morta, 50% e 50%.", "|α|² = |β|² = ½", "#47c6d6")}
     </div>
