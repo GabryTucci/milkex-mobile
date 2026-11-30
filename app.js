@@ -556,8 +556,28 @@ function statusBox(scr) {
   };
 }
 let compiling = false;
+// ruoli decisi dal proprietario in MILKeX (.milkex/roles.json nel progetto): i visualizzatori leggono soltanto
+const _viewerCache = {};
+async function isViewer(p) {
+  const me = (store.get("me") || {}).login || "";
+  if (!me || p.full.split("/")[0].toLowerCase() === me.toLowerCase()) return false;
+  const k = p.full + "@" + p.branch;
+  if (!(k in _viewerCache)) {
+    _viewerCache[k] = (async () => {
+      try {
+        const r = await gh(`/repos/${p.full}/contents/.milkex/roles.json?ref=${encodeURIComponent(p.branch)}`, { accept: "application/vnd.github.raw", raw: true });
+        if (!r.ok) return false;
+        const j = await r.json();
+        return (j.viewers || []).some(u => String(u).toLowerCase() === me.toLowerCase());
+      } catch { return false; }
+    })();
+  }
+  return _viewerCache[k];
+}
+const RO_MSG = "Sei solo visualizzatore di questo progetto: puoi leggerlo ma non modificarlo né compilarlo.";
 async function compile(p, scr) {
   if (compiling) return toast("Compilazione già in corso…");
+  if (await isViewer(p)) return toast(RO_MSG);
   compiling = true;
   const st = statusBox(scr);
   try {
@@ -675,6 +695,7 @@ function editScreen(p, path) {
     try {
       const c = await gh(`/repos/${p.full}/contents/${enc(path)}?ref=${p.branch}`);
       sha = c.sha; orig = ta.value = utf8b64(c.content); ta.disabled = false;
+      if (await isViewer(p)) { ta.readOnly = true; save.remove(); keys.remove(); toast(RO_MSG); }
     } catch (e) { ta.value = "Non riesco ad aprire il file: " + e.message; }
   })();
   return scr;
