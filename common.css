@@ -24,7 +24,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover);color:#fff}
 .chrome .btn:not(.primary):hover{background:var(--c-bg2);color:var(--c-text)}
 .btn.danger{color:var(--danger)}
-.btn.small{padding:3px 8px;font-size:12px}
+.btn.small{padding:.25em .65em;font-size:calc(12px * var(--ui, 1))}
 .btn:disabled{opacity:.5;cursor:default}
 input[type=text],input[type=number],input[type=search],select,textarea{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:6px 8px}
 .modal-back{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:1000}
