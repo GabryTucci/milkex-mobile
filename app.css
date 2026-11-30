@@ -366,3 +366,11 @@ html.ucanon .labhint{display:none!important}
 .status:has(.waitg){padding-right:1.1rem}
 /* barra in basso: pulsanti tondi come la barra, con margine uguale tutto intorno */
 .dock{padding:.5rem!important;gap:.5rem!important}.dock button,.dock button.main{border-radius:999px!important}
+
+/* indice: i capitoli spiccano, i paragrafi restano discreti */
+.oitem.ochap{font-weight:600;font-size:1.02rem;color:var(--ink);border-left:3px solid var(--orange)!important;margin-top:.45rem}
+.oitem.ochap:first-child{margin-top:0}
+.oitem.osub{color:var(--mut);font-size:.9rem;background:transparent!important;box-shadow:none!important;border-color:transparent!important;padding-top:.45rem!important;padding-bottom:.45rem!important}
+.tokbox+.tokbox{margin-top:.6rem}
+.tokhelp{color:var(--mut);font-size:.86rem;line-height:1.4;margin:.4rem 0;text-align:left}
+.tokbox a.cta{display:block;text-align:center;text-decoration:none;margin:.4rem 0}

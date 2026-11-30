@@ -77,6 +77,9 @@ const isLatex = r => (r.language || "").toLowerCase() === "tex" || /progetto lat
 
 async function loadMe() {
   const me = await gh("/user");
+  // come sul computer: MILKeX è solo per gli account invitati al repository delle versioni
+  try { await gh("/repos/GabryTucci/MILKeX-app"); }
+  catch (e) { if (e.status === 404 || e.status === 403) { store.set("token", null); throw Object.assign(new Error(`L'account GitHub ${me.login} non è invitato a MILKeX: chiedi al proprietario di aggiungerti.`), { auth: true }); } }
   store.set("me", { login: me.login, name: me.name || me.login, avatar: me.avatar_url });
   return me;
 }
@@ -210,7 +213,14 @@ function welcomeScreen(err) {
       h("div", { class: "step", style: "animation-delay:.25s" }, h("i", {}, "1"), h("div", {}, "Sul computer apri MILKeX e, nella barra a sinistra, scegli ", h("b", {}, "Telefono e tablet"), ".")),
       h("div", { class: "step", style: "animation-delay:.35s" }, h("i", {}, "2"), h("div", {}, "Inquadra il codice QR con la fotocamera di questo dispositivo.")),
       h("div", { class: "step", style: "animation-delay:.45s" }, h("i", {}, "3"), h("div", {}, "Fatto: i PDF dei tuoi progetti sono qui, anche a computer spento. Aggiungi l'app alla schermata Home per averla sempre a portata di mano."))),
-    h("details", { class: "tokbox" }, h("summary", {}, "Oppure incolla il collegamento copiato dal computer"), tok, msg, btn)));
+    h("details", { class: "tokbox" }, h("summary", {}, "Oppure incolla il collegamento copiato dal computer"), tok, msg, btn),
+    // senza MILKeX sul computer: si entra con un token di GitHub dell'account invitato
+    h("details", { class: "tokbox" }, h("summary", {}, "Non hai MILKeX sul computer? Accedi con GitHub"),
+      h("p", { class: "tokhelp" }, "1. Apri la pagina di GitHub qui sotto (entra con l'account invitato a MILKeX)."),
+      h("a", { class: "cta ghost", href: "https://github.com/settings/tokens/new?scopes=repo,workflow&description=MILKeX%20Mobile", target: "_blank", rel: "noopener" }, "Crea il token su GitHub"),
+      h("p", { class: "tokhelp" }, "2. Scegli la scadenza, lascia spuntati repo e workflow e premi ", h("b", {}, "Generate token"), "."),
+      h("p", { class: "tokhelp" }, "3. Copia il token (inizia con ghp_) e incollalo nel campo qui sopra, poi premi ", h("b", {}, "Collega"), "."),
+      h("button", { class: "cta ghost", onclick: e => { const d = e.currentTarget.closest(".welcome").querySelector("details"); d.open = true; tok.focus(); } }, "Ho il token: incollalo"))));
 }
 
 // ---------- tema chiaro (mondo quantistico) / scuro (spazio): ricordato, vale anche per l'avvio
@@ -431,7 +441,7 @@ function viewerScreen(p) {
   }
   function outlineSheet(out) {
     const box = h("div", { class: "outline" });
-    const add = (items, lvl) => items.forEach(o => { const l = o.lvl ?? lvl; box.append(h("button", { class: "oitem", style: `padding-left:${0.9 + l * 1.1}rem`, onclick: () => { history.back(); jump(o.dest); } }, o.title)); if (lvl < 1) add(o.items || [], lvl + 1); });
+    const add = (items, lvl) => items.forEach(o => { const l = o.lvl ?? lvl; box.append(h("button", { class: "oitem" + (l === 0 ? " ochap" : " osub"), style: `padding-left:${0.9 + l * 1.1}rem`, onclick: () => { history.back(); jump(o.dest); } }, o.title)); if (lvl < 1) add(o.items || [], lvl + 1); });
     add(out, 0);
     const back = h("div", { class: "sheet-back" }), sh = h("div", { class: "sheet" }, h("div", { class: "grab" }), h("h3", {}, "Indice"), box);
     const close = () => { SHEET_CLOSE = null; sh.classList.add("out"); back.classList.add("out"); setTimeout(() => { sh.remove(); back.remove(); }, 280); };
