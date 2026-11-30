@@ -321,7 +321,7 @@ html.mxplaying.mxmini{overflow:auto!important}
   }
   // ---------- fine partita, record e classifica ----------
   // MILKeX Mobile: la stessa classifica, letta e scritta direttamente su GitHub (issue "classifica")
-  const MX_REPO = "GabryTucci/MILKeX";
+  const MX_REPO = "GabryTucci/MILKeX-app";
   async function ghScore(score) {
     const tok = window.MX_GH_TOKEN(), H = { Authorization: "Bearer " + tok, Accept: "application/vnd.github+json" };
     const gh = (path, opt = {}) => fetch("https://api.github.com" + path, { ...opt, headers: { ...H, ...(opt.body ? { "Content-Type": "application/json" } : {}) } }).then(r => r.ok ? r.json() : Promise.reject(r.status));
