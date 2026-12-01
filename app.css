@@ -383,3 +383,6 @@ html.ucanon .labhint{display:none!important}
 .shrow b small{color:var(--mut);font-weight:400}
 .shrow .field.small{width:auto;margin:0;padding:.45rem .6rem;font-size:14px;border-radius:.7rem}
 select.field option{color:#000}
+
+/* barra con sei comandi: sui telefoni stretti si fa spazio al titolo */
+@media (max-width:420px){.bar{gap:.4rem}.bar .round{width:2.25rem;height:2.25rem}.bar .mini{display:none}}
