@@ -310,8 +310,10 @@ function viewerScreen(p) {
   // PDF dei riepiloghi (fatti con l'AI sul computer): un tocco e si ripassa
   const riep = !sum && p.info?.summaries ? h("button", { class: "round hot", "aria-label": "Riepiloghi", title: "Riepiloghi",
     onclick: () => go(() => viewerScreen({ ...p, isSum: true, full: p.full, info: { ...p.info, pdf: p.info.summaries } })) }, icon("book")) : null;
+  const mine = p.owner?.toLowerCase() === ((store.get("me") || {}).login || "").toLowerCase();
+  const shareBtn = !sum && mine ? h("button", { class: "round", "aria-label": "Condividi", title: "Condividi", onclick: () => shareSheet(p) }, icon("users")) : null;
   const scr = h("div", { class: "screen" },
-    h("div", { class: "bar" }, h("button", { class: "round", "aria-label": "Indietro", onclick: () => history.back() }, sum ? backIcon() : icon("home")), title, riep, dl),
+    h("div", { class: "bar" }, h("button", { class: "round", "aria-label": "Indietro", onclick: () => history.back() }, sum ? backIcon() : icon("home")), title, shareBtn, riep, dl),
     view, num,
     h("div", { class: "dock" },
       h("button", { class: sum ? "main" : "", onclick: () => scr.toc() }, icon("list"), "Indice"),
@@ -580,6 +582,70 @@ async function isViewer(p) {
     })();
   }
   return _viewerCache[k];
+}
+// ---------- condividi: invita un collega (GitHub) e scegli se può modificare o solo leggere
+async function shareSheet(p) {
+  const me = (store.get("me") || {}).login || "";
+  if (p.hub) return sheet("Condividi", "Questo progetto sta nel repository unico dei tuoi progetti. La prima volta va condiviso da MILKeX sul computer, che gli crea un repository suo; dopo puoi gestire i collaboratori anche da qui.", [{ label: "Ho capito" }]);
+  const path = `/repos/${p.full}/contents/.milkex/roles.json`;
+  let viewers = [], sha = null;
+  const readRoles = async () => {
+    try {
+      const j = await gh(`${path}?ref=${encodeURIComponent(p.branch)}`);
+      sha = j.sha; viewers = (JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\s/g, "")), c => c.charCodeAt(0)))).viewers || []).map(String);
+    } catch (e) { if (e.status !== 404) throw e; viewers = []; sha = null; }
+  };
+  const setRole = async (user, role) => {
+    await readRoles();
+    const v = viewers.filter(u => u.toLowerCase() !== user.toLowerCase());
+    if (role === "viewer") v.push(user);
+    v.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+    if (JSON.stringify(v) === JSON.stringify(viewers)) return;
+    await gh(path, { method: "PUT", body: { message: `MILKeX: ${user} ${role === "viewer" ? "solo visualizzatore" : "può modificare"}`, branch: p.branch,
+      content: b64utf8(JSON.stringify({ viewers: v }, null, 2)), ...(sha ? { sha } : {}) } });
+    viewers = v;
+  };
+  const list = h("div", { class: "shlist" }, h("div", { class: "tokhelp" }, "Carico i collaboratori…"));
+  const who = h("input", { class: "field", placeholder: "Username GitHub o email del collega", autocomplete: "off", autocapitalize: "off" });
+  const role = h("select", { class: "field" }, h("option", { value: "edit" }, "Può modificare"), h("option", { value: "viewer" }, "Solo visualizzatore"));
+  const msg = h("div", { class: "tokhelp" });
+  const roleSel = (user, cur) => {
+    const s = h("select", { class: "field small" }, h("option", { value: "edit" }, "Può modificare"), h("option", { value: "viewer" }, "Solo visualizzatore"));
+    s.value = cur;
+    s.onchange = async () => { s.disabled = true; try { await setRole(user, s.value); toast("Ruolo aggiornato"); } catch (e) { toast(e.message); s.value = cur; } s.disabled = false; };
+    return s;
+  };
+  const draw = async () => {
+    try {
+      const [cols, inv] = await Promise.all([gh(`/repos/${p.full}/collaborators?per_page=100`), gh(`/repos/${p.full}/invitations?per_page=100`), readRoles()]);
+      const vs = new Set(viewers.map(u => u.toLowerCase()));
+      const rows = cols.filter(c => c.login.toLowerCase() !== me.toLowerCase()).map(c =>
+        h("div", { class: "shrow" }, h("img", { src: c.avatar_url, alt: "" }), h("b", {}, c.login), roleSel(c.login, vs.has(c.login.toLowerCase()) ? "viewer" : "edit")));
+      (inv || []).forEach(i => i.invitee && rows.push(h("div", { class: "shrow" }, h("img", { src: i.invitee.avatar_url, alt: "" }), h("b", {}, i.invitee.login, h("small", {}, " invito in attesa")),
+        roleSel(i.invitee.login, vs.has(i.invitee.login.toLowerCase()) ? "viewer" : "edit"))));
+      list.replaceChildren(...(rows.length ? rows : [h("div", { class: "tokhelp" }, "Per ora il progetto è solo tuo.")]));
+    } catch (e) { list.replaceChildren(h("div", { class: "err" }, e.status === 403 || e.status === 404 ? "Solo il proprietario può gestire chi accede al progetto." : e.message)); }
+  };
+  const send = h("button", { class: "cta", onclick: async () => {
+    let user = who.value.trim().replace(/^@/, "");
+    if (!user) return;
+    send.disabled = true; msg.textContent = "";
+    try {
+      if (user.includes("@")) {
+        const r = await gh(`/search/users?q=${encodeURIComponent(user + " in:email")}`);
+        if (!r.items?.length) throw new Error(`Nessun account GitHub mostra pubblicamente l'email ${user}. Chiedi al collega il suo username GitHub.`);
+        user = r.items[0].login;
+      }
+      const r = await gh(`/repos/${p.full}/collaborators/${encodeURIComponent(user)}`, { method: "PUT", body: { permission: "push" } });
+      if (role.value === "viewer") await setRole(user, "viewer");
+      msg.textContent = r ? `Invito inviato a ${user}: riceverà un'email da GitHub da accettare.` : `${user} ha già accesso al progetto.`;
+      who.value = ""; draw();
+    } catch (e) { msg.textContent = e.status === 404 ? `Utente «${user}» non trovato.` : e.message; }
+    send.disabled = false;
+  } }, "Invita");
+  const box = h("div", { class: "share" }, list, h("div", { class: "sect" }, "Invita un collega"), who, role, send, msg);
+  draw();
+  return sheet("Condividi " + (p.info?.name || p.name), box, [{ label: "Chiudi", ghost: true }]);
 }
 const RO_MSG = "Sei solo visualizzatore di questo progetto: puoi leggerlo ma non modificarlo né compilarlo.";
 async function compile(p, scr) {

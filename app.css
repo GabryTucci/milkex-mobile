@@ -374,3 +374,12 @@ html.ucanon .labhint{display:none!important}
 .tokbox+.tokbox{margin-top:.6rem}
 .tokhelp{color:var(--mut);font-size:.86rem;line-height:1.4;margin:.4rem 0;text-align:left}
 .tokbox a.cta{display:block;text-align:center;text-decoration:none;margin:.4rem 0}
+/* condividi */
+.sheet .share{max-height:62vh;overflow-y:auto}
+.shlist{margin-bottom:.6rem}
+.shrow{display:flex;align-items:center;gap:.6rem;padding:.4rem 0;border-bottom:1px solid var(--line)}
+.shrow img{width:2rem;height:2rem;border-radius:50%}
+.shrow b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.shrow b small{color:var(--mut);font-weight:400}
+.shrow .field.small{width:auto;margin:0;padding:.45rem .6rem;font-size:14px;border-radius:.7rem}
+select.field option{color:#000}
