@@ -403,3 +403,44 @@ html.noanim *,html.noanim *::before,html.noanim *::after{animation-duration:0s!i
 
 /* guida «?»: sopra la barra in basso del visualizzatore */
 body:has(.s-view) #mxhelp{bottom:calc(env(safe-area-inset-bottom,0px) + 92px)!important}
+
+/* messaggi e feedback */
+.chatb{position:relative}
+.cbadge{min-width:1.1rem;height:1.1rem;padding:0 .3rem;border-radius:1rem;background:#db6a2c;color:#fff;font-size:.7rem;font-weight:700;display:grid;place-items:center;box-sizing:border-box}
+.chatb .cbadge{position:absolute;top:-.2rem;right:-.2rem}
+.cbadge[hidden]{display:none}
+.cbadge.in{min-width:1.5rem;height:1.5rem;font-size:.8rem;flex:none}
+.cnote{color:var(--mut);font-size:.82rem;text-align:center;margin:1rem 0 2rem}
+.seg{display:flex;gap:.4rem;margin-bottom:.7rem}
+.seg button{flex:1;padding:.6rem;border-radius:.8rem;background:var(--glass);border:1px solid var(--line);font-size:.92rem}
+.seg button.on{border-color:#db6a2c;color:#ffb889;font-weight:600}
+textarea.field{resize:none;font-family:inherit;line-height:1.4;-webkit-user-select:text;user-select:text}
+.fbb{margin-top:.8rem}
+.newc{max-height:62vh;overflow-y:auto}
+.newc p{margin:.1rem 0 .5rem}
+.upick{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.6rem}
+.uchip{display:flex;align-items:center;gap:.4rem;padding:.3rem .7rem .3rem .3rem;border-radius:2rem;background:var(--glass);border:1px solid var(--line);font-size:.9rem}
+.uchip img{width:1.6rem;height:1.6rem;border-radius:50%}
+.uchip.on{border-color:#db6a2c;background:rgba(219,106,44,.18)}
+.uall{display:flex;align-items:center;gap:.5rem;margin:.2rem 0 .8rem;color:var(--mut);font-size:.92rem}
+.msgs{display:flex;flex-direction:column;gap:.6rem;padding:.8rem 0 1rem}
+.msg{display:flex;gap:.5rem;align-items:flex-end;max-width:86%}
+.msg.mine{align-self:flex-end}
+.mav{width:1.9rem;height:1.9rem;border-radius:50%;flex:none}
+.bub{padding:.55rem .8rem;border-radius:1rem 1rem 1rem .3rem;background:var(--glass2);border:1px solid var(--line);min-width:0}
+.msg.mine .bub{border-radius:1rem 1rem .3rem 1rem;background:#db6a2c;border-color:transparent;color:#fff}
+.bub b{display:block;font-size:.78rem;color:#ffb889;margin-bottom:.1rem}
+.bub .tx{white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere;line-height:1.4;-webkit-user-select:text;user-select:text}
+.bub small{display:block;font-size:.68rem;opacity:.65;margin-top:.2rem;text-align:right}
+.composer{display:flex;gap:.5rem;align-items:flex-end;padding:.6rem 1rem calc(var(--bot) + .6rem);border-top:1px solid var(--line);background:rgba(28,21,43,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);flex:none}
+.composer textarea{flex:1;resize:none;padding:.65rem .9rem;border-radius:1.2rem;background:var(--glass);border:1px solid var(--line);color:var(--ink);font:16px/1.35 inherit;font-family:inherit;outline:0;max-height:140px;-webkit-user-select:text;user-select:text}
+:root[data-theme="light"] .composer{background:rgba(246,241,232,.9)}
+:root[data-theme="light"] .bub{background:#fff;border-color:rgba(29,23,38,.12)}
+:root[data-theme="light"] .bub b,:root[data-theme="light"] .seg button.on{color:#b4501a}
+:root[data-theme="light"] .composer textarea,:root[data-theme="light"] .seg button,:root[data-theme="light"] .uchip{background:#fff;color:#1d1726;border-color:rgba(29,23,38,.15)}
+:root[data-theme="light"] .uchip.on{background:#fde6d6;border-color:#db6a2c}
+@media (max-width:420px){.s-list .bar{gap:.3rem}.s-list .bar .round{width:2.1rem;height:2.1rem}}
+body:has(.s-conv) #mxhelp{display:none!important}
+.msg.mx-new{animation:msgIn .42s cubic-bezier(.2,.8,.2,1) both;transform-origin:left bottom}.msg.mine.mx-new{transform-origin:right bottom}
+@keyframes msgIn{from{opacity:0;transform:translateY(10px) scale(.94)}to{opacity:1;transform:none}}
+:root.noanim .msg.mx-new{animation:none}

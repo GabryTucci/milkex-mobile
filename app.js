@@ -286,7 +286,7 @@ function homeScreen() {
     draw();
   };
   const scr = h("div", { class: "screen s-list" },
-    h("div", { class: "bar" }, logo("mini"), h("h1", {}, "Progetti", h("small", {}, "MILKeX Mobile")), h("button", { class: "round", "aria-label": "Giochi", title: "Giochi", onclick: () => go(gamesScreen) }, gameIcon()), simsButton(), themeButton(), refreshBtn,
+    h("div", { class: "bar" }, logo("mini"), h("h1", {}, "Progetti", h("small", {}, "MILKeX Mobile")), h("button", { class: "round", "aria-label": "Giochi", title: "Giochi", onclick: () => go(gamesScreen) }, gameIcon()), simsButton(), chatButton(), themeButton(), refreshBtn,
       me.avatar ? h("img", { class: "avatar", src: me.avatar, alt: "", onclick: () => accountSheet() }) : null),
     h("div", { class: "scroll" }, h("div", { class: "wrapc" }, h("div", { class: "search" }, icon("search"), q), list)));
   draw(); load();
@@ -316,9 +316,150 @@ function fxControl() {
 }
 async function accountSheet() {
   const me = store.get("me") || {};
-  const v = await sheet(me.name || "Account", h("div", {}, h("p", {}, `Collegato a GitHub come @${me.login}. Puoi scollegare questo dispositivo: i PDF salvati vengono cancellati.`), fxControl()),
+  const v = await sheet(me.name || "Account", h("div", {}, h("p", {}, `Collegato a GitHub come @${me.login}. Puoi scollegare questo dispositivo: i PDF salvati vengono cancellati.`), fxControl(),
+    h("button", { class: "cta ghost fbb", onclick: () => { document.querySelector(".sheet-back")?.click(); setTimeout(feedbackSheet, 320); } }, "Invia un feedback su MILKeX")),
     [{ label: "Scollega", value: "out" }, { label: "Chiudi", ghost: true }]);
   if (v === "out") { store.set("token", null); store.set("projects", null); try { await caches.delete("milkex-pdf"); } catch { } start(); }
+}
+
+// ---------------------------------------------------------------- feedback e messaggi
+// Come sul computer: sono issue nel repository delle versioni di MILKeX (feedback → etichetta "feedback",
+// ogni conversazione → issue "chat" con i partecipanti nel commento nascosto, ogni messaggio → un commento).
+const APP_REPO = "GabryTucci/MILKeX-app";
+const CHAT_MARK = /<!--\s*milkex-chat:\s*([^>]*?)\s*-->/;
+const icSvg = d => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("width", "20"); s.setAttribute("height", "20");
+  s.innerHTML = `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`; return s; };
+const IC_CHAT = "M4 5h16v11H9l-5 4zM8 9.5h8M8 12.5h5", IC_FB = "M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8-4.3-4.1 5.9-.9z";
+const chatTime = s => { const d = new Date(s), t = Date.parse(s) / 1000; return Date.now() / 1000 - t < 86400 ? ago(t) : d.toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }); };
+
+async function feedbackSheet() {
+  let kind = "bug";
+  const kinds = [["bug", "Problema"], ["idea", "Idea"], ["altro", "Commento"]];
+  const seg = h("div", { class: "seg" }, kinds.map(([k, l]) => h("button", { class: k === kind ? "on" : "", onclick: e => { kind = k; seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === e.currentTarget)); } }, l)));
+  const ta = h("textarea", { class: "field", rows: "5", placeholder: "Cosa non va, o cosa vorresti in MILKeX?" });
+  const v = await sheet("Invia un feedback", h("div", {}, seg, ta,
+    h("p", {}, "Arriva allo sviluppatore come segnalazione privata su GitHub, con il tuo nome utente GitHub.")),
+    [{ label: "Invia", value: "go" }, { label: "Annulla", ghost: true }]);
+  if (v !== "go") return;
+  const text = ta.value.trim();
+  if (text.length < 5) { toast("Scrivi qualche parola in più nel feedback"); return feedbackSheet(); }
+  const me = store.get("me") || {}, label = { bug: "🐞 Problema", idea: "💡 Idea", altro: "💬 Commento" }[kind];
+  const body = `${text}\n\n---\n**Da:** @${me.login}  \n**Versione:** MILKeX Mobile  \n**Sistema:** ${navigator.userAgent}  \n**Inviato:** ${new Date().toLocaleString("it-IT")}`;
+  try { await gh(`/repos/${APP_REPO}/issues`, { method: "POST", body: { title: `[Feedback] ${label}: ` + text.replace(/\s+/g, " ").slice(0, 70) + (text.length > 70 ? "…" : ""), body, labels: ["feedback", kind] } }); toast("Feedback inviato, grazie", 3500); }
+  catch (e) { toast("Feedback non inviato: " + e.message, 4500); }
+}
+
+const chatSeen = () => store.get("chatSeen") || {};
+async function chatConvs() {
+  const me = (store.get("me") || {}).login || "", seen = chatSeen();
+  const issues = await gh(`/repos/${APP_REPO}/issues?labels=chat&state=open&per_page=100&sort=updated`);
+  return issues.map(it => {
+    const m = CHAT_MARK.exec(it.body || ""); if (!m) return null;
+    const people = m[1].split(",").map(p => p.trim().toLowerCase()).filter(Boolean);
+    if (!people.includes("*") && !people.includes(me.toLowerCase())) return null;
+    return { number: it.number, title: it.title.replace(/^💬\s*/, ""), people, all: people.includes("*"), updated: it.updated_at, comments: it.comments || 0,
+      unread: Math.max(0, (it.comments || 0) - (seen[it.number] || 0)) };
+  }).filter(Boolean);
+}
+// pallino dei messaggi non letti sul pulsante Messaggi
+async function chatBadge(dot) {
+  try { const n = (await chatConvs()).reduce((s, c) => s + c.unread, 0); dot.hidden = !n; dot.textContent = n > 9 ? "9+" : String(n || ""); } catch { dot.hidden = true; }
+}
+function chatButton() {
+  const dot = h("span", { class: "cbadge", hidden: true });
+  const b = h("button", { class: "round chatb", "aria-label": "Messaggi", title: "Messaggi", onclick: () => go(chatScreen) }, icSvg(IC_CHAT), dot);
+  chatBadge(dot); b.refresh = () => chatBadge(dot);
+  return b;
+}
+
+function chatScreen() {
+  const list = h("div", {});
+  const draw = convs => {
+    list.replaceChildren();
+    if (!convs.length) { list.append(h("div", { class: "empty" }, mascot(), h("div", {}, "Nessuna conversazione. Scrivi tu il primo messaggio"))); return; }
+    convs.forEach((c, i) => list.append(h("div", { class: "proj", style: `animation-delay:${Math.min(i, 10) * 45}ms`, onclick: () => go(() => convScreen(c)) },
+      h("div", { class: "thumb" + (c.all ? "" : " off") }, (c.title[0] || "?").toUpperCase()),
+      h("div", { class: "t" }, h("b", {}, c.title), h("small", {}, `${c.comments} messaggi · ${chatTime(c.updated)}`)),
+      c.unread ? h("span", { class: "cbadge in" }, String(c.unread)) : h("span", { class: "chev" }, icon("right")))));
+  };
+  const load = async () => {
+    if (!list.children.length) list.replaceChildren(...Array.from({ length: 4 }, () => h("div", { class: "skel" })));
+    try { draw(await chatConvs()); }
+    catch (e) { if (e.auth) return start(); list.replaceChildren(h("div", { class: "empty" }, e.status === 404 || e.status === 403 ? "Questo account non può usare i messaggi di MILKeX." : "Messaggi non disponibili: " + e.message)); }
+  };
+  const scr = h("div", { class: "screen s-chat" },
+    h("div", { class: "bar" }, h("button", { class: "round", "aria-label": "Indietro", onclick: () => history.back() }, backIcon()),
+      h("h1", {}, "Messaggi", h("small", {}, "tra gli utenti di MILKeX")),
+      h("button", { class: "round", "aria-label": "Invia un feedback", title: "Invia un feedback", onclick: feedbackSheet }, icSvg(IC_FB)),
+      h("button", { class: "round hot", "aria-label": "Nuova conversazione", title: "Nuova conversazione", onclick: newConv }, icSvg("M12 5v14M5 12h14"))),
+    h("div", { class: "scroll" }, h("div", { class: "wrapc" }, list,
+      h("p", { class: "cnote" }, "Chi riceve un messaggio ha anche una notifica via email da GitHub."))));
+  load(); scr.refresh = load;
+  return scr;
+}
+
+async function newConv() {
+  const me = (store.get("me") || {}).login || "";
+  const picked = new Set();
+  const users = h("div", { class: "upick" }, h("div", { class: "skel" }));
+  const all = h("label", { class: "uall" }, h("input", { type: "checkbox" }), " Tutti gli utenti di MILKeX");
+  const ttl = h("input", { class: "field", placeholder: "Titolo (facoltativo)" });
+  const ta = h("textarea", { class: "field", rows: "4", placeholder: "Primo messaggio" });
+  gh(`/repos/${APP_REPO}/collaborators?per_page=100`).then(us => users.replaceChildren(...us.filter(u => u.login.toLowerCase() !== me.toLowerCase()).map(u =>
+    h("button", { class: "uchip", onclick: e => { const on = !picked.has(u.login); on ? picked.add(u.login) : picked.delete(u.login); e.currentTarget.classList.toggle("on", on); } },
+      h("img", { src: u.avatar_url + "&s=48", alt: "" }), u.login))))
+    .catch(() => users.replaceChildren(h("small", {}, "Elenco utenti non disponibile: scegli «Tutti».")));
+  const v = await sheet("Nuova conversazione", h("div", { class: "newc" }, h("p", {}, "Con chi vuoi parlare?"), users, all, ttl, ta),
+    [{ label: "Invia", value: "go" }, { label: "Annulla", ghost: true }]);
+  if (v !== "go") return;
+  const text = ta.value.trim(), toAll = all.querySelector("input").checked || !picked.size;
+  if (!text) return toast("Scrivi il primo messaggio");
+  const people = toAll ? ["*"] : [...new Set([me, ...picked])].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+  const title = ttl.value.trim() || (toAll ? "Tutti" : people.filter(p => p.toLowerCase() !== me.toLowerCase()).join(", "));
+  const mention = toAll ? "tutti gli utenti di MILKeX" : people.map(p => "@" + p).join(" ");
+  try {
+    const it = await gh(`/repos/${APP_REPO}/issues`, { method: "POST", body: { title: "💬 " + title, body: `Conversazione su MILKeX tra ${mention}.\n\n<!-- milkex-chat: ${people.join(",")} -->`, labels: ["chat"] } });
+    await gh(`/repos/${APP_REPO}/issues/${it.number}/comments`, { method: "POST", body: { body: text } });
+    go(() => convScreen({ number: it.number, title, people, all: toAll }));
+  } catch (e) { toast("Conversazione non creata: " + e.message, 4500); }
+}
+
+function convScreen(c) {
+  const box = h("div", { class: "msgs" });
+  const ta = h("textarea", { rows: "1", placeholder: "Scrivi un messaggio", oninput: () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 140) + "px"; } });
+  const send = h("button", { class: "round hot", "aria-label": "Invia", onclick: () => post() }, icSvg("M4 12l16-8-6 16-3-7z"));
+  let known = null;   // messaggi già mostrati: solo i nuovi entrano con l'animazione
+  const draw = msgs => {
+    const first = !known; known = known || new Set();
+    const seen = chatSeen(); seen[c.number] = msgs.length; store.set("chatSeen", seen);
+    box.replaceChildren(...(msgs.length ? msgs.map(m => { const k = m.id, fresh = !first && !known.has(k); known.add(k); return h("div", { class: "msg" + (m.mine ? " mine" : "") + (fresh ? " mx-new" : "") },
+      m.mine ? null : h("img", { class: "mav", src: m.avatar, alt: "" }),
+      h("div", { class: "bub" }, m.mine ? null : h("b", {}, m.login), h("div", { class: "tx" }, m.text), h("small", {}, chatTime(m.time)))); }) :
+      [h("div", { class: "empty" }, "Nessun messaggio. Scrivi tu il primo")]));
+    const sc = box.closest(".scroll"); if (sc) requestAnimationFrame(() => sc.scrollTop = sc.scrollHeight);
+  };
+  const me = () => ((store.get("me") || {}).login || "").toLowerCase();
+  const load = async () => {
+    try { const r = await gh(`/repos/${APP_REPO}/issues/${c.number}/comments?per_page=100`);
+      draw(r.map(x => ({ id: x.id, login: x.user.login, avatar: x.user.avatar_url, text: x.body || "", time: x.created_at, mine: x.user.login.toLowerCase() === me() }))); }
+    catch (e) { if (e.auth) return start(); toast(e.message); }
+  };
+  const post = async () => {
+    const text = ta.value.trim(); if (!text) return;
+    send.disabled = true;
+    try { await gh(`/repos/${APP_REPO}/issues/${c.number}/comments`, { method: "POST", body: { body: text } }); ta.value = ""; ta.style.height = ""; await load(); }
+    catch (e) { toast("Messaggio non inviato: " + e.message, 4000); }
+    send.disabled = false;
+  };
+  const who = c.all ? "tutti gli utenti di MILKeX" : (c.people || []).filter(p => p !== me()).join(", ");
+  const scr = h("div", { class: "screen s-conv" },
+    h("div", { class: "bar" }, h("button", { class: "round", "aria-label": "Indietro", onclick: () => history.back() }, backIcon()), h("h1", {}, c.title, h("small", {}, who))),
+    h("div", { class: "scroll" }, h("div", { class: "wrapc" }, box)),
+    h("div", { class: "composer" }, ta, send));
+  box.append(h("div", { class: "skel" }), h("div", { class: "skel" }));
+  load();
+  const timer = setInterval(() => { if (!scr.isConnected) return clearInterval(timer); if (!document.hidden) load(); }, 20000);
+  return scr;
 }
 
 // ---------- visualizzatore PDF
@@ -979,6 +1120,7 @@ if (window.visualViewport) {
     { el: ".s-list .wrapc > :not(.search)", t: "I tuoi progetti", d: "Tocca un progetto per aprire il suo PDF. «dal PC» vuol dire che l'ultimo PDF è stato compilato sul computer; «riepiloghi» che ci sono anche i riepiloghi dell'AI." },
     { el: '.s-list [aria-label="Giochi"]', t: "Giochi", d: "Il laboratorio della mucca e Nightmare before the exam, per una pausa." },
     { el: '.s-list [aria-label="Simulazioni"]', t: "Simulazioni", d: "Apre il sito delle simulazioni interattive dei tuoi appunti." },
+    { el: '.s-list [aria-label="Messaggi"]', t: "Messaggi", d: "Le stesse conversazioni di MILKeX sul computer: scrivi agli altri utenti. Il pallino indica i messaggi non letti." },
     { el: '.s-list [aria-label="Tema chiaro o scuro"]', t: "Tema", d: "Chiaro (mondo quantistico) o scuro (spazio)." },
     { el: '.s-list [aria-label="Aggiorna"]', t: "Aggiorna", d: "Ricarica l'elenco e i PDF più recenti." },
     { el: ".s-list .avatar", t: "Account ed effetti", d: "Il tuo account GitHub e il cursore Effetti: più a sinistra l'app è più leggera e consuma meno batteria." },
