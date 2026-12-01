@@ -136,8 +136,15 @@ async function listProjects() {
   // lo stesso progetto può stare sia nel repository unico (ramo vecchio) sia in un suo repository: si tiene una copia sola,
   // quella del repository (riconosciuta dall'id del progetto o, per i PDF più vecchi, dal nome), altrimenti la più recente
   const key = p => p.info?.id || (p.owner + "/" + (p.info?.name || p.name)).toLowerCase();
+  // progetti tolti da MILKeX sul computer: elenco nascosti.json nel repository unico
+  let hidden = new Set();
+  for (const r of hubs) try {
+    const res = await gh(`/repos/${r.full_name}/contents/nascosti.json`, { accept: "application/vnd.github.raw", raw: true });
+    if (res.ok) hidden = new Set((await res.json()).map(s => String(s).toLowerCase()));
+  } catch { }
+  const isHidden = p => hidden.has(p.full.toLowerCase()) || (p.hub && hidden.has((p.full + "#" + p.branch.slice(2)).toLowerCase()));
   const best = new Map();
-  for (const p of out.filter(p => p.latex)) {
+  for (const p of out.filter(p => p.latex && !isHidden(p))) {
     const k = key(p), o = best.get(k);
     const t = x => x.info?.compiledAt || Date.parse(x.pushed || 0) / 1000 || 0;
     if (!o || (o.hub && !p.hub) || (o.hub === p.hub && t(p) > t(o))) best.set(k, p);
