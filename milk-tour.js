@@ -7,10 +7,16 @@
   "use strict";
   const PAGES = {}, ORDER = [];
   const css = `
-#mxhelp{position:fixed;right:18px;bottom:18px;z-index:3500;width:44px;height:44px;border-radius:50%;border:1px solid rgba(127,110,160,.35);
-  background:var(--mxt-bg);color:var(--mxt-fg);font:600 19px/1 "Latin Modern","CMU Serif",Georgia,serif;cursor:pointer;display:grid;place-items:center;
-  box-shadow:0 8px 22px -10px rgba(29,23,38,.45);transition:transform .15s,border-color .15s}
-#mxhelp:hover{transform:scale(1.06);border-color:#7a4fd0}
+#mxhelp{position:fixed;right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:3500;width:64px;height:58px;border-radius:18px;
+  border:1px solid var(--mxt-line);background:var(--mxt-bg);display:grid;place-items:center;cursor:pointer;padding:0;
+  box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 10px 24px -12px rgba(29,23,38,.45);transition:transform .15s,border-color .15s}
+#mxhelp svg{width:32px;height:32px}
+#mxhelp:hover{transform:translateY(-2px);border-color:var(--mxt-ac)}
+:root[data-theme="dark"] #mxhelp{box-shadow:0 10px 24px -12px rgba(0,0,0,.7)}
+/* in fila con gli altri pulsanti in basso a destra (giochi, scatola, scanner) */
+body.mxh .cowdock,body.mxh .gamebtn{right:96px!important}
+@media (max-width:699px){#mxhelp{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:48px;height:44px;border-radius:14px}#mxhelp svg{width:26px;height:26px}
+  body.mxh .cowdock,body.mxh .gamebtn{right:66px!important}}
 #mxhelp:focus-visible{outline:2px solid #7a4fd0;outline-offset:2px}
 :root{--mxt-bg:#fffcf6;--mxt-fg:#1d1726;--mxt-mut:#5f586b;--mxt-line:#e3dacb;--mxt-ac:#7a4fd0;--mxt-or:#db6a2c}
 :root[data-theme="dark"]{--mxt-bg:#1a1529;--mxt-fg:#efeaf8;--mxt-mut:#ada3c4;--mxt-line:#2e2545;--mxt-ac:#a184ec;--mxt-or:#f2914f}
@@ -40,7 +46,7 @@
 #mxguide .it b{display:block;font-weight:500}
 #mxguide .it span{display:block;color:var(--mxt-mut);font-size:13px}
 #mxguide .grp{font:12px "Geist Mono",ui-monospace,monospace;color:var(--mxt-ac);margin:14px 0 6px}
-@media (max-width:640px){#mxhelp{right:12px;bottom:12px;width:40px;height:40px}#mxguide{padding:16px}}
+@media (max-width:640px){#mxguide{padding:16px}}
 html.noanim #mxtour-hole,html.noanim #mxtour-card{transition:none}`;
   const st = document.createElement("style"); st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
@@ -127,6 +133,13 @@ html.noanim #mxtour-hole,html.noanim #mxtour-card{transition:none}`;
       const b = el("button", "it"); b.append(el("b", "", s.t), el("span", "", s.d));
       b.onclick = () => start(key, j); lst.append(b);
     });
+    if (window.MX_GAME_HELP && !document.documentElement.classList.contains("noanim") && (!window.MX_PLAYGROUND || MX_PLAYGROUND())) {
+      lst.append(el("div", "grp", "Giochi"));
+      const dark = document.documentElement.dataset.theme === "dark";
+      const b = el("button", "it"); b.append(el("b", "", dark ? "Mumù nello spazio" : "Il laboratorio di Mimì"),
+        el("span", "", dark ? "Come si gioca con Mumù astronauta, la gravità delle galassie e Nightmare before the exam." : "La mucca, il cannone all'uranio, la scatola di Schrödinger e lo scanner a raggi X."));
+      b.onclick = () => { closeGuide(); MX_GAME_HELP(); }; lst.append(b);
+    }
     const row = el("div", "mxt-row");
     const c = el("button", "mxt-b", "Chiudi"); c.onclick = closeGuide;
     const go = el("button", "mxt-b pri", "Avvia il tour guidato"); go.onclick = () => start(key, 0);
@@ -139,7 +152,9 @@ html.noanim #mxtour-hole,html.noanim #mxtour-card{transition:none}`;
 
   function button() {
     if (document.getElementById("mxhelp")) return;
-    const b = el("button"); b.id = "mxhelp"; b.type = "button"; b.textContent = "?";
+    const b = el("button"); b.id = "mxhelp"; b.type = "button";
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="var(--mxt-ac)" stroke-width="1.8"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.6v.2" fill="none" stroke="var(--mxt-ac)" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    document.body.classList.add("mxh");
     b.title = "Guida: come funziona questa schermata"; b.setAttribute("aria-label", "Guida");
     b.onclick = guide; document.body.append(b);
   }
