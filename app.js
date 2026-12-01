@@ -285,7 +285,7 @@ function homeScreen() {
     refreshBtn.disabled = false; refreshBtn.firstChild.style.animation = "";
     draw();
   };
-  const scr = h("div", { class: "screen" },
+  const scr = h("div", { class: "screen s-list" },
     h("div", { class: "bar" }, logo("mini"), h("h1", {}, "Progetti", h("small", {}, "MILKeX Mobile")), h("button", { class: "round", "aria-label": "Giochi", title: "Giochi", onclick: () => go(gamesScreen) }, gameIcon()), simsButton(), themeButton(), refreshBtn,
       me.avatar ? h("img", { class: "avatar", src: me.avatar, alt: "", onclick: () => accountSheet() }) : null),
     h("div", { class: "scroll" }, h("div", { class: "wrapc" }, h("div", { class: "search" }, icon("search"), q), list)));
@@ -293,9 +293,30 @@ function homeScreen() {
   scr.refresh = () => load();
   return scr;
 }
+// Effetti: lo stesso cursore delle altre app di MILKeX (Prestazioni ↔ Qualità)
+const FX_NAMES = ["Prestazioni", "Leggero", "Bilanciato", "Qualità"], FX_TIPS = ["niente animazioni", "sfondo fermo", "sfondo più leggero", "tutto attivo"];
+function fxGet() { try { const v = localStorage.getItem("mx.fx"); return v == null ? 3 : Math.max(0, Math.min(3, +v || 0)); } catch { return 3; } }
+function fxApply(v) {
+  const R = document.documentElement.classList;
+  R.toggle("noanim", v === 0); R.toggle("bgstill", v === 1); R.toggle("bglite", v === 2);
+}
+function fxControl() {
+  const lab = h("b", {}), list = h("div", { class: "fxls" });
+  const sl = h("input", { type: "range", min: "0", max: "3", step: "1", "aria-label": "Prestazioni o qualità" });
+  const paint = () => {
+    const v = +sl.value; lab.textContent = FX_NAMES[v];
+    list.replaceChildren(...FX_NAMES.map((n, i) => h("div", { class: "fxl" + (i === v ? " on" : "") }, h("b", {}, n), h("span", {}, FX_TIPS[i]))));
+  };
+  sl.value = String(fxGet());
+  sl.oninput = () => { const v = +sl.value; try { localStorage.setItem("mx.fx", String(v)); } catch { } fxApply(v); paint(); };
+  paint();
+  return h("div", { class: "fxbox" }, h("div", { class: "fxtop" }, h("span", {}, "Effetti"), lab),
+    h("p", {}, "Più a sinistra l'app è più leggera (e consuma meno batteria), più a destra le animazioni sono al completo."),
+    sl, h("div", { class: "fxends" }, h("span", {}, "Prestazioni"), h("span", {}, "Qualità")), list);
+}
 async function accountSheet() {
   const me = store.get("me") || {};
-  const v = await sheet(me.name || "Account", `Collegato a GitHub come @${me.login}. Puoi scollegare questo dispositivo: i PDF salvati vengono cancellati.`,
+  const v = await sheet(me.name || "Account", h("div", {}, h("p", {}, `Collegato a GitHub come @${me.login}. Puoi scollegare questo dispositivo: i PDF salvati vengono cancellati.`), fxControl()),
     [{ label: "Scollega", value: "out" }, { label: "Chiudi", ghost: true }]);
   if (v === "out") { store.set("token", null); store.set("projects", null); try { await caches.delete("milkex-pdf"); } catch { } start(); }
 }
@@ -312,7 +333,7 @@ function viewerScreen(p) {
     onclick: () => go(() => viewerScreen({ ...p, isSum: true, full: p.full, info: { ...p.info, pdf: p.info.summaries } })) }, icon("book")) : null;
   const mine = p.owner?.toLowerCase() === ((store.get("me") || {}).login || "").toLowerCase();
   const shareBtn = !sum && mine ? h("button", { class: "round", "aria-label": "Condividi", title: "Condividi", onclick: () => shareSheet(p) }, icon("users")) : null;
-  const scr = h("div", { class: "screen" },
+  const scr = h("div", { class: "screen s-view" },
     h("div", { class: "bar" }, h("button", { class: "round", "aria-label": "Indietro", onclick: () => history.back() }, sum ? backIcon() : icon("home")), title, shareBtn, riep, dl),
     view, num,
     h("div", { class: "dock" },
@@ -946,3 +967,29 @@ if (window.visualViewport) {
     document.documentElement.style.setProperty("--vvh", vv.height + "px"); if (scrollY) scrollTo(0, 0); };
   visualViewport.addEventListener("resize", fit); visualViewport.addEventListener("scroll", fit);
 }
+
+
+// ---------- guida «?» e tour guidato (milk-tour.js), per ogni schermata
+(function tours() {
+  if (!window.MXTour) return setTimeout(tours, 300);
+  const on = c => () => !!document.querySelector(".screen." + c);
+  MXTour.define("m-list", "Progetti", [
+    { t: "Benvenuto in MILKeX Mobile", d: "Qui leggi i PDF dei tuoi progetti, anche a computer spento, e puoi modificarli: compila GitHub. Ti mostro i comandi in pochi passi." },
+    { el: ".s-list .search", t: "Cerca", d: "Trova un progetto per nome." },
+    { el: ".s-list .wrapc > :not(.search)", t: "I tuoi progetti", d: "Tocca un progetto per aprire il suo PDF. «dal PC» vuol dire che l'ultimo PDF è stato compilato sul computer; «riepiloghi» che ci sono anche i riepiloghi dell'AI." },
+    { el: '.s-list [aria-label="Giochi"]', t: "Giochi", d: "Il laboratorio della mucca e Nightmare before the exam, per una pausa." },
+    { el: '.s-list [aria-label="Simulazioni"]', t: "Simulazioni", d: "Apre il sito delle simulazioni interattive dei tuoi appunti." },
+    { el: '.s-list [aria-label="Tema chiaro o scuro"]', t: "Tema", d: "Chiaro (mondo quantistico) o scuro (spazio)." },
+    { el: '.s-list [aria-label="Aggiorna"]', t: "Aggiorna", d: "Ricarica l'elenco e i PDF più recenti." },
+    { el: ".s-list .avatar", t: "Account ed effetti", d: "Il tuo account GitHub e il cursore Effetti: più a sinistra l'app è più leggera e consuma meno batteria." },
+    { t: "Pronto", d: "Riapri questa guida quando vuoi con il pulsante «?» in basso a destra." },
+  ], { when: on("s-list"), intro: "L'elenco dei progetti di MILKeX Mobile." });
+  MXTour.define("m-view", "PDF", [
+    { t: "Il PDF del progetto", d: "Scorri per leggere, allarga con due dita per ingrandire." },
+    { el: '.s-view [aria-label="Indietro"]', t: "Torna ai progetti", d: "Torna all'elenco." },
+    { el: '.s-view [aria-label="Condividi"]', t: "Condividi", d: "Invita un collega: può modificare o solo leggere." },
+    { el: '.s-view [aria-label="Riepiloghi"]', t: "Riepiloghi", d: "Tutti i riepiloghi creati con l'AI in un solo PDF." },
+    { el: '.s-view [aria-label="Scarica"]', t: "Scarica", d: "Salva il PDF sul dispositivo, anche per leggerlo offline." },
+    { el: ".s-view .dock", t: "Indice, Modifica, Compila", d: "Indice salta a un capitolo. Modifica apre i file LaTeX. Compila crea il PDF nuovo su GitHub, in un paio di minuti." },
+  ], { when: on("s-view"), intro: "Il visualizzatore del PDF." });
+})();

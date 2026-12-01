@@ -386,3 +386,20 @@ select.field option{color:#000}
 
 /* barra con sei comandi: sui telefoni stretti si fa spazio al titolo */
 @media (max-width:420px){.bar{gap:.4rem}.bar .round{width:2.25rem;height:2.25rem}.bar .mini{display:none}}
+
+/* Effetti: cursore Prestazioni ↔ Qualità nel foglio dell'account */
+.fxbox{margin:14px 0 4px;padding:14px;border-radius:16px;background:var(--glass);border:1px solid var(--line);text-align:left}
+.fxtop{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
+.fxtop b{font-family:"Geist Mono",ui-monospace,monospace;font-weight:500;font-size:.85rem;color:#7a4fd0}
+:root[data-theme="dark"] .fxtop b{color:#a184ec}
+.fxbox p{margin:6px 0 10px;font-size:.85rem;opacity:.8}
+.fxbox input[type=range]{width:100%;accent-color:#7a4fd0;height:28px}
+.fxends{display:flex;justify-content:space-between;font-size:.75rem;opacity:.7;margin-top:2px}
+.fxls{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.fxl{padding:6px 8px;border-radius:10px;font-size:.75rem;opacity:.6;border:1px solid transparent}
+.fxl b{display:block;font-size:.8rem}
+.fxl.on{opacity:1;border-color:#7a4fd0;background:rgba(122,79,208,.1)}
+html.noanim *,html.noanim *::before,html.noanim *::after{animation-duration:0s!important;transition-duration:0s!important}
+
+/* guida «?»: sopra la barra in basso del visualizzatore */
+#mxhelp{bottom:calc(env(safe-area-inset-bottom,0px) + 92px)!important;right:14px!important}
