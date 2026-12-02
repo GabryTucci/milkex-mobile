@@ -27,7 +27,14 @@ html.mxplaying .mxwait{display:flex}
 @keyframes mxpop{50%{transform:translateX(-50%) scale(1.08)}}
 html.mxwaitonly .gamebtn{display:none}
 body:has(#splash:not(.out)) .gamebtn{display:none!important}   /* niente pulsante del gioco durante l'animazione di avvio */
-html.mxplaying .gamebtn{display:grid!important;z-index:8100}
+html.mxplaying .gamebtn{display:none!important}   /* durante il gioco si esce dal pulsante Home in alto a sinistra */
+/* barra in alto dei giochi: Home a sinistra, vite (e sotto i punti) al centro, record a destra */
+.mxhome{pointer-events:auto;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;cursor:pointer;padding:0;
+  background:rgba(26,21,41,.85);border:1px solid rgba(239,234,248,.16);color:#efeaf8;transition:transform .15s,border-color .15s}
+.mxhome svg{width:22px;height:22px}.mxhome:hover{border-color:#f2914f;color:#f2914f}.mxhome:active{transform:scale(.94)}
+.mxhome span{display:none}
+:root:not([data-theme="dark"]) .mxfl .mxhome{background:rgba(255,253,250,.85);border-color:rgba(106,63,208,.22);color:#1f1830}
+@media (max-width:699px){.mxhome{width:38px;height:38px}.mxhome svg{width:20px;height:20px}}
 html.mxplaying #offline{display:none!important}
 @media (max-width:699px){.gamebtn{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:48px;height:44px;border-radius:14px}.gamebtn svg{width:32px;height:28px}}
 .mxgame{position:fixed;inset:0;z-index:8000;background:#0b0814;touch-action:none;cursor:crosshair}
@@ -61,7 +68,11 @@ html.mxplaying.mxmini{overflow:auto!important}
   font-family:"Geist Mono",ui-monospace,monospace;font-size:14px;pointer-events:none}
 .mxhud{padding-top:calc(14px + env(safe-area-inset-top))!important}
 @media (display-mode:standalone){.mxhud{padding-top:max(36px,calc(14px + env(safe-area-inset-top)))!important}}   /* iPad/iPhone come app: sotto la barra di stato */
-.mxhud{display:grid!important;grid-template-columns:1fr auto 1fr}.mxhud>span:last-child{justify-self:end}   /* vite sempre al centro */
+.mxhud{display:grid!important;grid-template-columns:1fr auto 1fr;pointer-events:none;padding-bottom:10px!important;
+  background:linear-gradient(180deg,rgba(11,8,20,.92),rgba(11,8,20,.72));border-bottom:1px solid rgba(239,234,248,.08);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.mxhud>span:first-child{justify-self:start}.mxhud>span:last-child{justify-self:end}   /* vite sempre al centro */
+.mxhud .hc{display:flex;flex-direction:column;align-items:center;gap:3px}
+.mxhud .hc .sc{font-size:15px;line-height:1}.mxhud .hc .sc b{font-size:19px}
 .mxhud .lives{display:flex;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(26,21,41,.85);border:1px solid rgba(239,234,248,.14)}
 .mxhud .lives svg{width:30px;height:25px;transition:opacity .3s,filter .3s}
 .mxhud .lives svg.off{opacity:.22;filter:grayscale(1)}
@@ -124,14 +135,20 @@ html.mxplaying.mxmini{overflow:auto!important}
   const btn = document.createElement("div"); btn.className = "gamebtn"; btn.title = "Nightmare before the exam: clic per giocare, di nuovo clic per tornare"; btn.innerHTML = ICON;
   document.body.append(btn);
   const box = document.createElement("div"); box.className = "mxgame"; box.hidden = true;
-  box.innerHTML = '<canvas></canvas><div class="mxhud"><span>Punti <b id="gS">0</b></span><span id="gL" class="lives"></span><span>Record <b id="gR">0</b></span></div><div class="mxover" id="gO"></div>';
+  box.innerHTML = '<canvas></canvas><div class="mxhud"><span><button type="button" class="mxhome" aria-label="Torna alla home" title="Torna alla home (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.2L12 4l8.5 7.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v9a1 1 0 0 0 1 1h3.5v-5.5h3V20H17a1 1 0 0 0 1-1v-9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg><span>Home</span></button></span><span class="hc"><span id="gL" class="lives"></span><span class="sc">Punti <b id="gS">0</b></span></span><span>Record <b id="gR">0</b></span></div><div class="mxover" id="gO"></div>';
   document.body.append(box);
   const cv = box.querySelector("canvas"), ctx = cv.getContext("2d"), over = box.querySelector("#gO");
+  box.querySelector(".mxhome").addEventListener("click", e => { e.stopPropagation(); if (!box.hidden) btn.click(); });
+  box.querySelector(".mxhome").addEventListener("pointerdown", e => e.stopPropagation());
+  window.MX_HOME_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.2L12 4l8.5 7.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v9a1 1 0 0 0 1 1h3.5v-5.5h3V20H17a1 1 0 0 0 1-1v-9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`;
   // telefoni: niente bagliori (shadowBlur è la parte più pesante del disegno) e testo pre-impostato
   const LOW = matchMedia("(pointer:coarse)").matches || innerWidth < 700;
   if (LOW) Object.defineProperty(ctx, "shadowBlur", { set() { }, get() { return 0; } });
-  let W = 0, H = 0, D = 1;
-  const size = () => { D = Math.min(innerWidth < 700 ? 1.5 : 2, devicePixelRatio || 1); W = box.clientWidth || innerWidth; H = box.clientHeight || innerHeight; cv.width = W * D; cv.height = H * D; };
+  let W = 0, H = 0, D = 1, BY = 0, LIFT = 0;
+  // telefono e tablet: l'astronave sta più in alto, sopra il dito che la guida dalla striscia in basso
+  const TOUCH = matchMedia("(pointer:coarse)").matches;
+  const size = () => { D = Math.min(innerWidth < 700 ? 1.5 : 2, devicePixelRatio || 1); W = box.clientWidth || innerWidth; H = box.clientHeight || innerHeight; cv.width = W * D; cv.height = H * D;
+    LIFT = TOUCH ? Math.round(Math.min(104, Math.max(72, H * .115))) : 0; BY = H - LIFT; };
   addEventListener("resize", () => { if (!box.hidden) size(); });
 
   // ---------- alieni: concetti di fisica e matematica che fanno paura ----------
@@ -196,9 +213,15 @@ html.mxplaying.mxmini{overflow:auto!important}
     const cols = Math.max(4, Math.min(8, Math.floor((W - 80) / 120))), rows = Math.min(5, 2 + G.wave);
     const gx = Math.min(130, (W - 80) / cols);
     G.aliens = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) G.aliens.push({
-      x: 60 + c * gx + gx / 2, y: (LOW ? 118 : 104) + r * 74, k: SCARY[(r * cols + c + G.wave * 5) % SCARY.length], ph: Math.random() * 6,
-      pts: (rows - r) * 10 });
+    // in ogni riga i nomi lunghi si alternano a quelli corti: due etichette lunghe non stanno mai vicine
+    // le righe partono sotto la barra in alto e si stringono se lo schermo è basso (restano lontane dalla mucca)
+    const TOP0 = LOW ? 150 : 140, RS = Math.max(58, Math.min(80, (BY - 230 - TOP0) / Math.max(1, rows - 1)));
+    for (let r = 0; r < rows; r++) {
+      const row = Array.from({ length: cols }, (_, c) => SCARY[(r * cols + c + G.wave * 5) % SCARY.length]);
+      const byLen = [...row].sort((a, b) => b[0].length - a[0].length), long = byLen.slice(0, Math.floor(cols / 2)), short = byLen.slice(Math.floor(cols / 2));
+      const order = []; for (let i = 0; i < cols; i++) order.push(i % 2 ? (long.shift() || short.shift()) : (short.shift() || long.shift()));
+      order.forEach((k, c) => G.aliens.push({ x: 60 + c * gx + gx / 2, y: TOP0 + r * RS, k, ph: Math.random() * 6, pts: (rows - r) * 10 }));
+    }
     G.speed = .03 + G.wave * .016 + Math.max(0, G.wave - 4) * .01; G.dir = 1;
   }
   function hud() {
@@ -208,8 +231,8 @@ html.mxplaying.mxmini{overflow:auto!important}
   function shoot() {
     if (G.cool > 0 || G.over) return;
     const fx = G.fx || {};
-    if (fx.calc) for (const dx of [-14, 0, 14]) G.shots.push({ x: G.ship.x + dx, y: H - 86, vx: dx * .006 });
-    else G.shots.push({ x: G.ship.x, y: H - 86, vx: 0 });
+    if (fx.calc) for (const dx of [-14, 0, 14]) G.shots.push({ x: G.ship.x + dx, y: BY - 86, vx: dx * .006 });
+    else G.shots.push({ x: G.ship.x, y: BY - 86, vx: 0 });
     G.cool = fx.rule ? 110 : 260;
   }
   const LABELS = {};
@@ -232,35 +255,71 @@ html.mxplaying.mxmini{overflow:auto!important}
     // il nome è disegnato una volta sola e poi copiato
     let lab = LABELS[name];
     if (!lab) {
+      // i nomi lunghi vanno su due righe (Oscillatore / armonico, Navier- / Stokes), così restano stretti
+      const lines = name.length > 10 ? (name.includes(" ") ? [name.slice(0, name.indexOf(" ")), name.slice(name.indexOf(" ") + 1)] : name.includes("-") ? [name.slice(0, name.indexOf("-") + 1), name.slice(name.indexOf("-") + 1)] : [name]) : [name];
       lab = LABELS[name] = document.createElement("canvas"); const g = lab.getContext("2d"); g.font = "italic 24px 'Latin Modern',serif";
-      lab.width = Math.ceil(g.measureText(name).width) + 8; lab.height = 32;
-      g.font = "italic 24px 'Latin Modern',serif"; g.fillStyle = "rgba(239,234,248,.75)"; g.textAlign = "center"; g.fillText(name, lab.width / 2, 24);
+      lab.width = Math.ceil(Math.max(...lines.map(l => g.measureText(l).width))) + 8; lab.height = 6 + 26 * lines.length;
+      g.font = "italic 24px 'Latin Modern',serif"; g.fillStyle = "rgba(239,234,248,.75)"; g.textAlign = "center"; lines.forEach((l, i) => g.fillText(l, lab.width / 2, 24 + i * 26));
     }
     ctx.drawImage(lab, a.x - lab.width / 4, a.y + 24, lab.width / 2, lab.height / 2);
   }
-  function drawShip(t) {   // la mucca astronauta dentro la sua navicella
-    const x = G.ship.x, y = H - 60;
+  function drawShip(t) {   // la mucca astronauta (Mumù) dentro la sua navicella, con qualche dettaglio da nerd
+    const x = G.ship.x, y = BY - 60;
     ctx.save(); ctx.translate(x, y);
-    const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 34); g.addColorStop(0, "rgba(242,145,79,.25)"); g.addColorStop(1, "rgba(242,145,79,0)");
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 34, 0, 6.283); ctx.fill();
-    ctx.fillStyle = "#2a2140"; ctx.strokeStyle = "#c4a8ff"; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.ellipse(0, 10, 28, 9, 0, 0, 6.283); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#f2914f"; for (const k of [-16, 0, 16]) { ctx.beginPath(); ctx.arc(k, 11, 2.4, 0, 6.283); ctx.fill(); }
+    const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 36); g.addColorStop(0, "rgba(242,145,79,.22)"); g.addColorStop(1, "rgba(242,145,79,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 36, 0, 6.283); ctx.fill();
+    // fiamma del propulsore sotto lo scafo, che sfarfalla
+    const fl = 7 + Math.sin(t * .05) * 2 + Math.sin(t * .13) * 1.2;
+    const fg = ctx.createLinearGradient(0, 16, 0, 18 + fl); fg.addColorStop(0, "rgba(255,236,160,.95)"); fg.addColorStop(.5, "rgba(242,145,79,.7)"); fg.addColorStop(1, "rgba(122,79,208,0)");
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(-6, 16); ctx.quadraticCurveTo(0, 18 + fl * 1.6, 6, 16); ctx.closePath(); ctx.fill();
+    // antenna con la lucina che lampeggia
+    ctx.strokeStyle = "#8f86a8"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(19, 6); ctx.lineTo(23, -10); ctx.stroke();
+    const on = (t % 1200) < 600; ctx.fillStyle = on ? "#7fe07a" : "#2f5a33"; ctx.beginPath(); ctx.arc(23, -10.5, 2, 0, 6.283); ctx.fill();
+    if (on) { ctx.fillStyle = "rgba(127,224,122,.25)"; ctx.beginPath(); ctx.arc(23, -10.5, 4.5, 0, 6.283); ctx.fill(); }
+    // scafo: disco con la cupola bassa e le linee dei pannelli
+    const hg = ctx.createLinearGradient(0, 2, 0, 18); hg.addColorStop(0, "#3a2f58"); hg.addColorStop(1, "#1c1530");
+    ctx.fillStyle = hg; ctx.strokeStyle = "#c4a8ff"; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(0, 10, 29, 9, 0, 0, 6.283); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "rgba(196,168,255,.35)"; ctx.lineWidth = .8;
+    ctx.beginPath(); ctx.ellipse(0, 10, 21, 5.5, 0, 0, 6.283); ctx.stroke();
+    for (const px of [-18, -9, 9, 18]) { ctx.beginPath(); ctx.moveTo(px, 4.2 + Math.abs(px) * .05); ctx.lineTo(px * 1.12, 16.5 - Math.abs(px) * .08); ctx.stroke(); }
+    // rivetti sul bordo
+    ctx.fillStyle = "rgba(233,220,192,.6)"; for (let a = 0; a < 6.283; a += .5) { const rx = Math.cos(a) * 26.5, ry = 10 + Math.sin(a) * 7.6; if (ry > 9) { ctx.beginPath(); ctx.arc(rx, ry, .7, 0, 6.283); ctx.fill(); } }
+    // fila di LED che contano in binario (il punteggio, bit per bit)
+    const bits = (G.score >> 0) & 255;
+    for (let b = 0; b < 8; b++) { const lit = (bits >> (7 - b)) & 1, lx = -12.25 + b * 3.5;
+      ctx.fillStyle = lit ? "#f2914f" : "rgba(242,145,79,.22)"; ctx.beginPath(); ctx.arc(lx, 13.4, 1.15, 0, 6.283); ctx.fill(); }
+    // decalcomania ħ sul fianco
+    ctx.fillStyle = "rgba(196,168,255,.85)"; ctx.font = "italic 7px 'Latin Modern',serif"; ctx.textAlign = "center"; ctx.fillText("ħ", -21, 12.5);
     // la mucca: corpo latte a macchie, testa con il casco
     ctx.fillStyle = "#fbf7ef"; ctx.beginPath(); ctx.ellipse(0, -2, 15, 9, 0, 0, 6.283); ctx.fill();
     ctx.fillStyle = "#7a4fd0"; ctx.beginPath(); ctx.ellipse(-5, -4, 5, 3.5, .3, 0, 6.283); ctx.fill();
     ctx.fillStyle = "#db6a2c"; ctx.beginPath(); ctx.ellipse(6, 0, 4, 3, -.3, 0, 6.283); ctx.fill();
+    // collare del casco: sul bordo inferiore della bolla, attorno al collo
+    ctx.fillStyle = "#cfd3e6"; ctx.strokeStyle = "#3a3346"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(0, -8, 7.4, 2.3, 0, 0, 6.283); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#8f86a8"; for (const bx of [-4.5, 0, 4.5]) { ctx.beginPath(); ctx.arc(bx, -8, .7, 0, 6.283); ctx.fill(); }
     ctx.fillStyle = "#fbf7ef"; ctx.beginPath(); ctx.arc(0, -15, 7, 0, 6.283); ctx.fill();
     ctx.fillStyle = "#f0b3bd"; ctx.beginPath(); ctx.ellipse(0, -11, 4, 2.6, 0, 0, 6.283); ctx.fill();
     ctx.fillStyle = "#1d1726"; ctx.beginPath(); ctx.arc(-2.6, -17, 1.2, 0, 6.283); ctx.arc(2.6, -17, 1.2, 0, 6.283); ctx.fill();
-    ctx.strokeStyle = "#e9dcc0"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-5, -20); ctx.lineTo(-8, -25); ctx.moveTo(5, -20); ctx.lineTo(8, -25); ctx.stroke();
+    ctx.strokeStyle = "#e9dcc0"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-4.5, -20); ctx.lineTo(-6.6, -23.6); ctx.moveTo(4.5, -20); ctx.lineTo(6.6, -23.6); ctx.stroke();
+    // bolla del casco: poggia sul collare
     ctx.strokeStyle = "rgba(220,232,255,.85)"; ctx.fillStyle = "rgba(188,212,255,.16)"; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(0, -15.5, 10, 0, 6.283); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, -15.5, 7.5, 3.6, 4.4); ctx.stroke();
-    // collare sul collo: il casco parte da qui
-    ctx.fillStyle = "#cfd3e6"; ctx.strokeStyle = "#3a3346"; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.ellipse(0, -6, 7, 2.4, 0, 0, 6.283); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -16.5, 9.6, 0, 6.283); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, -16.5, 7.2, 3.6, 4.4); ctx.stroke();
     ctx.restore();
+  }
+  // striscia di comando sotto l'astronave (solo touch): si trascina qui il dito, l'astronave resta visibile sopra
+  function drawPad(t) {
+    const y0 = BY - 8;
+    const g = ctx.createLinearGradient(0, y0, 0, H); g.addColorStop(0, "rgba(196,168,255,0)"); g.addColorStop(.35, "rgba(196,168,255,.07)"); g.addColorStop(1, "rgba(196,168,255,.12)");
+    ctx.fillStyle = g; ctx.fillRect(0, y0, W, H - y0);
+    ctx.strokeStyle = "rgba(196,168,255,.22)"; ctx.setLineDash([4, 6]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, y0 + 14); ctx.lineTo(W, y0 + 14); ctx.stroke(); ctx.setLineDash([]);
+    // guida: dove sta il dito e dove sta l'astronave
+    const x = G.ship.x, a = G.ptr != null ? .55 : .3 + .1 * Math.sin(t * .004);
+    ctx.strokeStyle = `rgba(242,145,79,${a})`; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x, BY + 18); ctx.lineTo(x, H - LIFT * .35); ctx.stroke();
+    ctx.fillStyle = `rgba(242,145,79,${a})`; ctx.beginPath(); ctx.arc(x, H - LIFT * .35, 5, 0, 6.283); ctx.fill();
+    if (G.ptr == null && !G.over) { ctx.fillStyle = "rgba(239,234,248,.45)"; ctx.font = "italic 13px 'Latin Modern',serif"; ctx.textAlign = "center"; ctx.fillText("trascina il dito qui sotto", W * .42, H - LIFT * .12); }
   }
   function frame(t) {
     if (box.hidden) return;
@@ -297,26 +356,26 @@ html.mxplaying.mxmini{overflow:auto!important}
       }
       for (let i = G.bombs.length - 1; i >= 0; i--) {
         const b = G.bombs[i]; b.y += (b.v || .28) * dt;
-        if (Math.abs(b.x - G.ship.x) < (b.big ? 36 : 24) && b.y > H - 84 && b.y < H - 36) {
+        if (Math.abs(b.x - G.ship.x) < (b.big ? 36 : 24) && b.y > BY - 84 && b.y < BY - 36) {
           G.bombs.splice(i, 1);
           if (G.fx.form) { G.boom.push({ x: b.x, y: b.y, t, c: "#bcd4ff" }); continue; }   // il formulario para il colpo
-          G.lives--; G.boom.push({ x: G.ship.x, y: H - 60, t, c: "#f2914f" }); hud(); if (G.lives <= 0) gameOver(); continue; }
+          G.lives--; G.boom.push({ x: G.ship.x, y: BY - 60, t, c: "#f2914f" }); hud(); if (G.lives <= 0) gameOver(); continue; }
         if (b.y > H) G.bombs.splice(i, 1);
       }
       // aiuti che cadono
       for (let i = G.drops.length - 1; i >= 0; i--) {
         const d = G.drops[i]; d.y += .12 * dt;
-        if (Math.abs(d.x - G.ship.x) < 30 && d.y > H - 90 && d.y < H - 30) {
+        if (Math.abs(d.x - G.ship.x) < 30 && d.y > BY - 90 && d.y < BY - 30) {
           const id = d.h.id; G.drops.splice(i, 1);
           if (id === "gomma") { for (const b of G.bombs) G.boom.push({ x: b.x, y: b.y, t, c: "#ff9fb0" }); G.bombs = []; }
           else if (id === "caffe") G.lives = Math.min(3, G.lives + 1);
           else G.fx[id] = t + Math.max(3500, 8000 - (G.wave - 1) * 700);
-          G.boom.push({ x: G.ship.x, y: H - 90, t, c: d.h.col, n: d.h.name });
+          G.boom.push({ x: G.ship.x, y: BY - 90, t, c: d.h.col, n: d.h.name });
           hud(); continue;
         }
         if (d.y > H) G.drops.splice(i, 1);
       }
-      if (G.aliens.some(a => a.y > H - 110)) gameOver();
+      if (G.aliens.some(a => a.y > BY - 110)) gameOver();
       if (!G.aliens.length) nextWave();
     }
     // disegno
@@ -335,9 +394,10 @@ html.mxplaying.mxmini{overflow:auto!important}
       ctx.translate(-12, -12); ctx.lineWidth = 1.8; ctx.lineCap = ctx.lineJoin = "round"; ctx.stroke(d.h.p); ctx.restore();
       ctx.fillStyle = d.h.col; ctx.font = "italic 12px 'Latin Modern',serif"; ctx.textAlign = "center"; ctx.fillText(d.h.name, d.x, d.y + 30);
     }
+    if (LIFT) drawPad(t);
     if (!G.over || G.lives > 0) drawShip(t);
     if (G.fx.form) { ctx.save(); ctx.strokeStyle = "rgba(188,212,255,.8)"; ctx.lineWidth = 2; ctx.shadowColor = "#bcd4ff"; ctx.shadowBlur = 14;
-      ctx.beginPath(); ctx.arc(G.ship.x, H - 66, 40 + Math.sin(t * .01) * 2, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); ctx.restore(); }
+      ctx.beginPath(); ctx.arc(G.ship.x, BY - 66, 40 + Math.sin(t * .01) * 2, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); ctx.restore(); }
     // aiuti attivi, con il tempo che resta
     let ax = 22;
     for (const k in G.fx) { const h = HELPS.find(x => x.id === k), left = Math.max(0, (G.fx[k] - t) / 8000);
@@ -418,7 +478,7 @@ html.mxplaying.mxmini{overflow:auto!important}
       <div class="clock"><b id="gClock">--:--</b> <span>· esame alle ${examTime(true)}</span></div>
       <h2 class="goth">Nightmare</h2>${DRIP}
       <div class="sub">before the exam</div>
-      <p>La notte prima dell'esame i concetti che fanno paura prendono vita e attaccano.<br>Più vai avanti, più sono veloci, e dalla terza ondata lanciano gaussiane.<br>
+      <p>La notte prima dell'esame i concetti che fanno paura prendono vita e attaccano Mumù, la mucca astronauta, nella sua navicella.<br>Più vai avanti, più sono veloci, e dalla terza ondata lanciano gaussiane.<br>
       ← → per muoverti, Spazio per sparare.<br>Con mouse o dito la mucca ti segue e spara da sola.</p><button id="gGo">Inizia</button></div>`;
     over.querySelector(".mxintro p").insertAdjacentHTML("afterend", `<div class="legend"><div class="lt">Aiuti per l'esame (cadono dagli alieni colpiti)</div>${HELPS.map(h => `<div class="li">${helpSvg(h, 22)}<b style="color:${h.col}">${h.name}</b><span>${h.desc}</span></div>`).join("")}</div>`);
     over.querySelector("#gGo").onclick = () => { clearInterval(clockT); newGame(); };
@@ -442,7 +502,7 @@ html.mxplaying.mxmini{overflow:auto!important}
     const d = document.createElement("div"); d.id = "mxchoose";
     d.innerHTML = `<div class="mxc"><div class="k">Gioca nell'attesa</div><h3>Quale gioco?</h3>
       <button data-g="f"><b>Quantum <em>Mimì</em></b><span>Mimì vola nel campo quantistico e attraversa le barriere di potenziale per effetto tunnel</span></button>
-      <button data-g="n"><b class="gth">Nightmare</b><span>before the exam: difendi la mucca dai concetti che fanno paura</span></button>
+      <button data-g="n"><b class="gth">Nightmare</b><span>before the exam: difendi Mumù, la mucca astronauta, dai concetti che fanno paura</span></button>
       <button data-g="x" class="no">Annulla</button></div>`;
     d.onclick = e => { const b = e.target.closest("button"); if (!b && e.target !== d) return; d.remove(); if (!b) return;
       if (b.dataset.g === "f") window.MX_FLAPPY(); else if (b.dataset.g === "n") openNight(); };
@@ -459,7 +519,7 @@ html.mxplaying.mxmini{overflow:auto!important}
     if (!pill) { pill = document.createElement("div"); pill.className = "mxwait"; document.body.append(pill); }
     if (text == null) { pill.remove(); pill = null; return; }
     pill.className = "mxwait" + (done ? (ok ? " done" : " ko") : "");
-    { const l = box.querySelector(".lives"); if (l) pill.style.setProperty("--mxwt", (l.getBoundingClientRect().bottom + 6) + "px"); }   // subito sotto le vite
+    { const l = box.querySelector(".mxhud"); if (l) pill.style.setProperty("--mxwt", (l.getBoundingClientRect().bottom + 6) + "px"); }   // subito sotto le vite
     pill.innerHTML = (done ? "" : "<i></i>") + "<span></span>" + (done ? "<button>Vedi</button>" : "");
     pill.querySelector("span").textContent = text;
     if (done) {
@@ -486,7 +546,7 @@ html.mxplaying.mxmini{overflow:auto!important}
       box.classList.toggle("mini", open && mini); document.documentElement.classList.toggle("mxmini", open && mini);
       box.hidden = !open; document.documentElement.style.overflow = open && !mini ? "hidden" : "";
       if (!open) mini = false;
-      if (open) { size(); newGame(); G.over = true; start(); requestAnimationFrame(frame); }
+      if (open) { box.querySelector(".mxhome span").textContent = mini ? "Esci" : "Home"; size(); newGame(); G.over = true; start(); requestAnimationFrame(frame); }
     });
   };
   addEventListener("keydown", e => {

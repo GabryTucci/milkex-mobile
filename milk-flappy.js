@@ -11,8 +11,8 @@
 .mxfl{--q-ink:#efeaf8;--q-mut:#b9addb;--q-acc:#ff9a5c;--q-vio:#b18cff;--q-glass:rgba(22,15,40,.62);--q-line:rgba(196,168,255,.28);background:#07050f!important;cursor:pointer}
 :root:not([data-theme="dark"]) .mxfl{--q-ink:#1f1830;--q-mut:#5d5372;--q-acc:#d9622a;--q-vio:#6a3fd0;--q-glass:rgba(255,253,250,.66);--q-line:rgba(106,63,208,.22);background:#eef0fb!important}
 html.mxflappy .gamebtn{display:none!important}
-.mxfl .flhud{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:14px 18px;padding-top:calc(14px + env(safe-area-inset-top));pointer-events:none;color:var(--q-ink)}
-.mxfl .flhud>span:first-child{justify-self:start}.mxfl .flhud>span:last-child{justify-self:end}
+.mxfl .flhud{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:12px 16px 10px;padding-top:calc(14px + env(safe-area-inset-top));pointer-events:none;color:var(--q-ink)}
+.mxfl .flhud>span:first-child{justify-self:start}.mxfl .flhud .hc{position:relative;display:flex;justify-content:center}.mxfl .flhud .hc .tun{position:absolute;top:calc(100% + 6px);left:50%;translate:-50% 0;white-space:nowrap}.mxfl .flhud>span:last-child{justify-self:end}
 .mxfl .pill{display:inline-flex;align-items:baseline;gap:8px;padding:7px 14px;border-radius:999px;background:var(--q-glass);border:1px solid var(--q-line);
   backdrop-filter:blur(10px) saturate(1.3);-webkit-backdrop-filter:blur(10px) saturate(1.3);font:500 11px "Geist Mono",ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--q-mut)}
 .mxfl .pill b{font:400 22px "Latin Modern","CMU Serif",Georgia,serif;letter-spacing:0;text-transform:none;color:var(--q-ink);font-variant-numeric:tabular-nums}
@@ -35,27 +35,28 @@ html.mxflappy .gamebtn{display:none!important}
 .mxfl .flover .sub{font-style:italic;font-size:18px;color:var(--q-mut);margin:4px 0 12px}
 .mxfl .flover p{font-size:15.5px;line-height:1.5;color:var(--q-mut);margin:8px auto 14px;max-width:400px}
 .mxfl .flover .leg{display:grid;grid-template-columns:auto 1fr;gap:12px;text-align:left;align-items:center;margin:6px auto 16px;max-width:400px;padding:12px 14px;border-radius:16px;border:1px solid var(--q-line);background:rgba(127,90,220,.08)}
-.mxfl .flover .leg i{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font:italic 22px "Latin Modern",serif;color:var(--q-vio);
-  background:radial-gradient(circle,rgba(255,236,170,.9),rgba(255,154,92,.35) 55%,transparent 72%);box-shadow:0 0 0 1px var(--q-line)}
+.mxfl .flover .leg i{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;font:italic 24px "Latin Modern",serif;color:#4b22b0;
+  background:radial-gradient(circle,#fffaf0 0 52%,rgba(255,190,120,.85) 62%,rgba(255,154,92,0) 74%);box-shadow:0 0 18px rgba(255,170,100,.45)}
 .mxfl .flover .leg span{font-size:14px;color:var(--q-mut);line-height:1.4}
 .mxfl .flover .big{font-size:56px;line-height:1;margin:6px 0;color:var(--q-acc);font-variant-numeric:tabular-nums}
 .mxfl .flover button{margin-top:4px;border:0;border-radius:999px;padding:12px 30px;color:#fff;font:inherit;font-size:18px;cursor:pointer;
   background:linear-gradient(135deg,#7a4fd0,#e0703a);box-shadow:0 10px 26px -10px rgba(224,112,58,.75);transition:transform .15s}
 .mxfl .flover button:hover{transform:translateY(-1px)}
 @media (max-width:699px){.mxfl .flover>div{padding:22px 18px 20px}.mxfl .flover h2{font-size:36px}.mxfl .flover p{font-size:14px}
-  .mxfl .flhud{padding:10px 10px}.mxfl .pill{padding:5px 10px;font-size:9.5px;gap:6px}.mxfl .pill b{font-size:18px}.mxfl .tun i{width:50px}}`;
+  .mxfl .flhud{padding:10px 10px 8px}.mxfl .pill{padding:5px 10px;font-size:9.5px;gap:6px}.mxfl .pill b{font-size:18px}.mxfl .tun i{width:50px}}`;
   document.head.append(css);
 
   const box = document.createElement("div"); box.className = "mxgame mxfl"; box.hidden = true;
-  box.innerHTML = '<canvas></canvas><div class="flhud"><span class="pill sc">Punti <b id="flS">0</b></span><span class="pill tun" id="flT">tunnel <i><b></b></i></span><span class="pill">Record <b id="flR">0</b></span></div>' +
-    '<div class="flover" id="flO"></div><button class="flx" type="button" title="Chiudi (Esc)" aria-label="Chiudi il gioco">×</button>';
+  box.innerHTML = '<canvas></canvas><div class="flhud"><span><button class="mxhome" type="button" title="Torna alla home (Esc)" aria-label="Torna alla home">' + (window.MX_HOME_ICON || "⌂") + '<span>Home</span></button></span>' +
+    '<span class="hc"><span class="pill sc">Punti <b id="flS">0</b></span><span class="pill tun" id="flT">tunnel <i><b></b></i></span></span><span class="pill">Record <b id="flR">0</b></span></div>' +
+    '<div class="flover" id="flO"></div>';
   document.body.append(box);
   const cv = box.querySelector("canvas"), c = cv.getContext("2d"), over = box.querySelector("#flO");
   const LOW = matchMedia("(pointer:coarse)").matches || innerWidth < 700;
   const bg = document.createElement("canvas"), bgc = bg.getContext("2d");   // parte fissa dello sfondo, disegnata una volta
   let W = 0, H = 0, D = 1, CS = 1.4, bgKey = "";
   // nitidezza piena: tutta la risoluzione dello schermo (fino a 3×)
-  const size = () => { D = Math.min(3, devicePixelRatio || 1); W = box.clientWidth || innerWidth; H = box.clientHeight || innerHeight; cv.width = Math.round(W * D); cv.height = Math.round(H * D); CS = H < 560 ? 1.1 : H < 760 ? 1.3 : 1.5; bgKey = ""; };
+  const size = () => { D = Math.min(LOW ? 2.5 : 3, devicePixelRatio || 1); W = box.clientWidth || innerWidth; H = box.clientHeight || innerHeight; cv.width = Math.round(W * D); cv.height = Math.round(H * D); CS = H < 560 ? 1.1 : H < 760 ? 1.3 : 1.5; bgKey = ""; };
   addEventListener("resize", () => { if (!box.hidden) size(); });
   const rec = () => { try { return +localStorage.getItem("milkex.flappy") || 0; } catch { return 0; } };
   const dark = () => document.documentElement.dataset.theme === "dark";
@@ -69,7 +70,7 @@ html.mxflappy .gamebtn{display:none!important}
   const POSE = { p: 0, walk: 0, crouch: 0, lie: 0, graze: 0, chew: 0, closed: 0, moo: 0, air: -1, tilt: 0 };
   function newGame() {
     G = { y: H * .45, vy: 0, x: Math.max(96, W * .28), walls: [], aliens: [], psi: [], score: 0, last: 0, over: false, started: false,
-      tunnel: 0, fogK: 0, boom: [], nextWall: 0, nextAlien: 0, nextPsi: 0, deadT: 0, flapT: -1e9, scroll: 0, trail: [],
+      tunnel: 0, fogK: 0, boost: null, tilt: 0, air: -.5, boom: [], nextWall: 0, nextAlien: 0, nextPsi: 0, deadT: 0, flapT: -1e9, scroll: 0, trail: [],
       dots: Array.from({ length: LOW ? 70 : 140 }, () => ({ x: Math.random(), y: Math.random(), z: .2 + Math.random() * .8, ph: Math.random() * 6.28 })) };
     hud();
   }
@@ -79,7 +80,8 @@ html.mxflappy .gamebtn{display:none!important}
   function flap() {
     if (!G || G.over) return;
     if (!G.started) { G.started = true; over.innerHTML = ""; }
-    G.vy = -.5 * Math.sqrt(H / 700); G.flapT = performance.now();
+    // la spinta non è istantanea: la velocità raggiunge il valore voluto in pochi centesimi di secondo
+    G.boost = -.48 * Math.sqrt(H / 700); G.flapT = performance.now();
   }
   function addWall(t) {
     const gh = gapH(), m = 80, top = m + Math.random() * Math.max(10, H - 2 * m - gh);
@@ -145,7 +147,10 @@ html.mxflappy .gamebtn{display:none!important}
     if (G.started && !G.over) G.scroll += v * dt;
     drawField(t);
     if (G.started && !G.over) {
-      G.vy += .0016 * Math.sqrt(H / 700) * dt; G.y += G.vy * dt;
+      const k = Math.sqrt(H / 700);
+      if (G.boost != null) { G.vy += (G.boost - G.vy) * Math.min(1, dt / 38); if (t - G.flapT > 110) G.boost = null; }
+      else G.vy = Math.min(.62 * k, G.vy + .00145 * k * dt);   // gravità, con una velocità massima di caduta
+      G.y += G.vy * dt;
       if (G.y < 50) { G.y = 50; G.vy = Math.max(0, G.vy); }
       if (G.scroll >= G.nextWall) { addWall(t); G.nextWall = G.scroll + Math.max(270, Math.min(440, W * .42)); }   // a distanza, non a tempo
       for (const w of G.walls) w.x -= v * dt;
@@ -278,7 +283,11 @@ html.mxflappy .gamebtn{display:none!important}
   }
   function drawMimi(t) {
     if (!window.MX_COW) return;
-    const s = POSE; s.p = t * .012; s.air = G.vy < 0 ? -.8 : .6; s.tilt = Math.max(-.45, Math.min(.6, G.vy * 1.4));
+    // posa e inclinazione seguono la velocità con morbidezza (niente scatti a ogni tocco)
+    const dtp = Math.min(34, t - (G.lastPose || t)); G.lastPose = t;
+    const wantTilt = Math.max(-.42, Math.min(.55, G.vy * 1.25)), wantAir = Math.max(-.8, Math.min(.6, G.vy * 2.2));
+    G.tilt += (wantTilt - G.tilt) * Math.min(1, dtp / 110); G.air += (wantAir - G.air) * Math.min(1, dtp / 90);
+    const s = POSE; s.p = t * .012; s.air = Math.abs(G.air) < .05 ? (G.air < 0 ? -.05 : .05) : G.air; s.tilt = G.tilt;
     s.moo = Math.max(0, 1 - (t - G.flapT) / 260) * .8;
     const k = G.fogK || 0, dead = G.over;
     c.save(); c.translate(G.x, G.y); c.scale(CS, CS);
@@ -320,9 +329,9 @@ html.mxflappy .gamebtn{display:none!important}
       <button id="flGo">Inizia</button></div>`;
     if (!quick) over.querySelector("#flGo").onclick = e => { e.stopPropagation(); over.innerHTML = ""; flap(); };
   }
-  const isPanel = e => e.target.closest(".flover>div, .flx");
+  const isPanel = e => e.target.closest(".flover>div, .mxhome");
   box.addEventListener("pointerdown", e => { if (isPanel(e)) return; e.preventDefault(); if (G && G.over) { if (performance.now() - G.deadT > 900 && !over.innerHTML) startScreen(true); return; } flap(); });
-  box.querySelector(".flx").onclick = e => { e.stopPropagation(); close(); };
+  box.querySelector(".mxhome").onclick = e => { e.stopPropagation(); close(); };
   addEventListener("keydown", e => {
     if (box.hidden) return;
     if (e.key === "Escape") return close();
@@ -337,6 +346,7 @@ html.mxflappy .gamebtn{display:none!important}
   window.MX_FLAPPY_OPEN = (mini) => {
     box.classList.toggle("mini", !!mini); document.documentElement.classList.add("mxplaying", "mxflappy"); document.documentElement.classList.toggle("mxmini", !!mini);
     if (!mini) document.documentElement.style.overflow = "hidden";
+    box.querySelector(".mxhome span").textContent = mini ? "Esci" : "Home";
     box.hidden = false; size(); startScreen(false); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   };
 })();
