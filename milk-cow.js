@@ -6,10 +6,13 @@
    Sta sopra a tutto, ma non intercetta i clic. Ogni posa è fatta di parametri che si interpolano piano,
    così i passaggi (sdraiata → in piedi → salto) sono continui. */
 (() => {
+  // MX_COW_LIB: caricata solo per disegnare Mimì altrove (es. Flappy Mimì nell'editor): niente mucca a spasso sulla pagina
+  const LIB = !!window.MX_COW_LIB && !window.MX_COW_LIB_DONE;
+  if (window.MX_COW && LIB) return;
   const cv = document.createElement("canvas");
   cv.className = "milkcat"; cv.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;z-index:60;pointer-events:none";
   cv.setAttribute("aria-hidden", "true");
-  document.body.append(cv);
+  if (!LIB) document.body.append(cv);
   let ctx = cv.getContext("2d");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let still = reduced;
@@ -240,6 +243,12 @@
     }
   }
 
+  // disegno di Mimì e della nuvola quantistica su un'altra tela (usato da Flappy Mimì)
+  window.MX_COW = {
+    draw(c, t, s, dead) { const k = ctx; ctx = c; try { drawCow(t, s, dead); } finally { ctx = k; } },
+    fog(c, t, x, y, k, dir, hot) { const kk = ctx; ctx = c; try { drawFog(t, x, y, k, dir, hot); } finally { ctx = kk; } },
+  };
+  if (LIB) return;
   // ---------- comportamento ----------
   const rand = (a, b) => a + Math.random() * (b - a);
   // la posa attuale si avvicina piano alla posa voluta: niente scatti

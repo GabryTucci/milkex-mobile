@@ -379,17 +379,57 @@ async function feedbackSheet() {
   catch (e) { toast("Feedback non inviato: " + e.message, 4500); }
 }
 
+// messaggi letti: uguali su computer e telefono (chat_letti.json nel repository unico dell'utente, unito prendendo il massimo)
 const chatSeen = () => store.get("chatSeen") || {};
+const LETTI = () => `/repos/${(store.get("me") || {}).login}/${HUB_NAME}/contents/chat_letti.json`;
+let lettiCache = null;
+async function chatRemote(force) {
+  if (lettiCache && !force && Date.now() - lettiCache.t < 60000) return lettiCache;
+  try { const c = await gh(LETTI()); lettiCache = { t: Date.now(), sha: c.sha, v: JSON.parse(utf8b64(c.content || "") || "{}") }; }
+  catch (e) { lettiCache = { t: Date.now(), sha: null, v: {}, none: e.status !== 404 }; }
+  return lettiCache;
+}
+async function chatSeenAll() {
+  const loc = chatSeen(), rem = (await chatRemote()).v, out = { ...rem };
+  for (const k in loc) out[k] = Math.max(+loc[k] || 0, +out[k] || 0);
+  return out;
+}
+async function markRead(n, count) {
+  const seen = chatSeen(); seen[n] = Math.max(count, seen[n] || 0); store.set("chatSeen", seen);
+  try {
+    const r = await chatRemote(true); if (r.none || (+r.v[n] || 0) >= count) return;
+    const v = { ...r.v, [n]: count };
+    const res = await gh(LETTI(), { method: "PUT", body: { message: "MILKeX: messaggi letti", content: b64utf8(JSON.stringify(v, null, 1)), ...(r.sha ? { sha: r.sha } : {}) } });
+    lettiCache = { t: Date.now(), sha: res.content.sha, v };
+  } catch { }
+}
+// il titolo automatico è il nome degli altri visto da chi ha creato la chat: qui mostra i propri interlocutori
+function chatTitle(title, raw, me) {
+  const t = title.replace(/^💬\s*/, "");
+  if (raw.includes("*")) return t;
+  const names = t.split(",").map(x => x.trim().toLowerCase()).filter(Boolean), low = raw.map(p => p.toLowerCase());
+  if (names.length && names.every(x => low.includes(x))) return raw.filter(p => p.toLowerCase() !== me.toLowerCase()).join(", ") || t;
+  return t;
+}
+const chatWho = {};   // autori dei messaggi per conversazione, ricaricati solo se la conversazione è cambiata
+async function chatUnread(it, seen, me) {
+  const n = it.comments || 0; if (n <= seen) return 0;
+  let c = chatWho[it.number];
+  if (!c || c.u !== it.updated_at) { c = chatWho[it.number] = { u: it.updated_at, who: (await gh(`/repos/${APP_REPO}/issues/${it.number}/comments?per_page=100`)).map(x => x.user.login.toLowerCase()) }; }
+  let start = seen; c.who.forEach((w, i) => { if (w === me.toLowerCase()) start = Math.max(start, i + 1); });
+  return c.who.slice(start).filter(w => w !== me.toLowerCase()).length;
+}
 async function chatConvs() {
-  const me = (store.get("me") || {}).login || "", seen = chatSeen();
+  const me = (store.get("me") || {}).login || "", seen = await chatSeenAll();
   const issues = await gh(`/repos/${APP_REPO}/issues?labels=chat&state=open&per_page=100&sort=updated`);
-  return issues.map(it => {
+  const out = await Promise.all(issues.map(async it => {
     const m = CHAT_MARK.exec(it.body || ""); if (!m) return null;
-    const people = m[1].split(",").map(p => p.trim().toLowerCase()).filter(Boolean);
+    const raw = m[1].split(",").map(p => p.trim()).filter(Boolean), people = raw.map(p => p.toLowerCase());
     if (!people.includes("*") && !people.includes(me.toLowerCase())) return null;
-    return { number: it.number, title: it.title.replace(/^💬\s*/, ""), people, all: people.includes("*"), updated: it.updated_at, comments: it.comments || 0,
-      unread: Math.max(0, (it.comments || 0) - (seen[it.number] || 0)) };
-  }).filter(Boolean);
+    let unread; try { unread = await chatUnread(it, seen[it.number] || 0, me); } catch { unread = Math.max(0, (it.comments || 0) - (seen[it.number] || 0)); }
+    return { number: it.number, title: chatTitle(it.title, raw, me), people, all: people.includes("*"), updated: it.updated_at, comments: it.comments || 0, unread };
+  }));
+  return out.filter(Boolean);
 }
 // pallino dei messaggi non letti sul pulsante Messaggi
 async function chatBadge(dot) {
@@ -461,7 +501,7 @@ function convScreen(c) {
   let known = null;   // messaggi già mostrati: solo i nuovi entrano con l'animazione
   const draw = msgs => {
     const first = !known; known = known || new Set();
-    const seen = chatSeen(); seen[c.number] = msgs.length; store.set("chatSeen", seen);
+    markRead(c.number, msgs.length);
     box.replaceChildren(...(msgs.length ? msgs.map(m => { const k = m.id, fresh = !first && !known.has(k); known.add(k); return h("div", { class: "msg" + (m.mine ? " mine" : "") + (fresh ? " mx-new" : "") },
       m.mine ? null : h("img", { class: "mav", src: m.avatar, alt: "" }),
       h("div", { class: "bub" }, m.mine ? null : h("b", {}, m.login), h("div", { class: "tx" }, m.text), h("small", {}, chatTime(m.time)))); }) :
@@ -812,7 +852,7 @@ function statusBox(scr) {
   scr.append(box);
   return {
     set(main, sub, bar = true) { window.MX_WAIT_STATUS && window.MX_WAIT_STATUS(main + (sub && /^\d+:\d\d/.test(sub) ? " " + sub.split(" ·")[0] : "")); t.replaceChildren(h("b", {}, main), sub ? h("small", {}, sub) : "", bar ? h("div", { class: "bar2" }, h("i")) : "");
-      if (bar && window.MX_GAME_OPEN && !box.querySelector(".waitg")) box.append(h("button", { class: "waitg", onclick: () => window.MX_GAME_OPEN() }, "Gioca")); },
+      if (bar && window.MX_GAME_OPEN && !box.querySelector(".waitg")) box.append(h("button", { class: "waitg", onclick: () => window.MX_GAME_OPEN({ wait: true }) }, "Gioca")); },
     end(kind, main, sub, extra) {
       window.MX_WAIT_STATUS && window.MX_WAIT_STATUS(main, true, kind === "ok");
       box.querySelector(".waitg")?.remove(); box.classList.add(kind); box.firstChild.replaceWith(icon(kind === "ok" ? "check" : "close"));
@@ -1131,7 +1171,9 @@ function gamesScreen() {
         () => dark() ? "Nel mondo astronomico c'è Mumù: fluttua nello spazio, lanciala e la gravità delle galassie la attira. Col tema chiaro trovi Mimì." : "Nel mondo quantistico c'è Mimì: pietra di uranio che emette raggi gamma, scatola e scanner a raggi X. Col tema scuro trovi Mumù nello spazio.",
         () => go(labScreen), labArt(), true),
       card("gnight", "Nightmare before the exam", "minigioco", "La notte prima dell'esame i concetti che fanno paura attaccano. Difendi la mucca, raccogli gli aiuti, entra in classifica.",
-        () => window.MX_GAME_OPEN && window.MX_GAME_OPEN(), nightArt()))));
+        () => window.MX_GAME_OPEN && window.MX_GAME_OPEN(), nightArt()),
+      dark() ? null : card("gflap", "Flappy Mimì", "minigioco · tema chiaro", "Mimì vola tra le barriere di potenziale: prendi la ψ e le attraversa per effetto tunnel. Attenta agli alieni.",
+        () => window.MX_FLAPPY && window.MX_FLAPPY(), flapArt(), "mimi"))));
 }
 
 function cowArt(x, y, s, spots, flip, rot = 0, helmet = false) {
@@ -1178,6 +1220,18 @@ function labArt() {
     <path d="M0 120L120 0" stroke="#db6a2c" stroke-width="1.5" stroke-dasharray="3 4"/>
   </svg>`;
 }
+function flapArt() {   // Flappy Mimì: carta millimetrata, due barriere di potenziale e la ψ
+  const wall = (x, top, bot) => `<rect x="${x}" y="-2" width="20" height="${top + 2}" fill="#9a74e6" stroke="#2a2236" stroke-width="1"/><rect x="${x - 3}" y="${top - 6}" width="26" height="6" fill="#db6a2c" stroke="#2a2236" stroke-width="1"/>
+    <rect x="${x}" y="${bot}" width="20" height="${122 - bot}" fill="#9a74e6" stroke="#2a2236" stroke-width="1"/><rect x="${x - 3}" y="${bot}" width="26" height="6" fill="#db6a2c" stroke="#2a2236" stroke-width="1"/>`;
+  return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+    <defs><pattern id="fq" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="rgba(29,23,38,.09)"/></pattern>
+      <radialGradient id="fpsi"><stop offset="0" stop-color="#ffeca0"/><stop offset=".6" stop-color="#f0884a" stop-opacity=".5"/><stop offset="1" stop-color="#7a4fd0" stop-opacity="0"/></radialGradient></defs>
+    <rect width="120" height="120" fill="#f6f1e8"/><rect width="120" height="120" fill="url(#fq)"/>
+    ${wall(62, 34, 82)}${wall(98, 52, 100)}
+    <circle cx="84" cy="22" r="13" fill="url(#fpsi)"/><circle cx="84" cy="22" r="8" fill="#fffcf6" stroke="#7a4fd0" stroke-width="1.4"/>
+    <text x="84" y="26.5" text-anchor="middle" font-family="Latin Modern,Georgia,serif" font-style="italic" font-size="12" fill="#7a4fd0">ψ</text>
+  </svg>`;
+}
 function nightArt() {
   const alien = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})">
     <path d="M-12 4q0-18 12-18t12 18l-3 6-3-5-3 6-3-6-3 6-3-6-3 5z" fill="${c}"/>
@@ -1210,7 +1264,8 @@ function svgEl(markup, cows) {
   if (cows && window.MILK_COW_PIC) {
     // le stesse mucche dell'app: Mimì in alto a sinistra, Mumù in basso a destra
     const pic = (astro, css) => { const c = document.createElement("canvas"); c.width = c.height = astro ? 260 : 200; c.className = "gcow" + (astro ? " big" : ""); c.style.cssText = css; window.MILK_COW_PIC(c, astro, astro ? 2.1 : 2.3); d.append(c); };
-    pic(false, "left:0;top:-4%"); pic(true, "right:-6%;bottom:-8%");
+    if (cows === "mimi") pic(false, "left:-6%;top:22%;transform:rotate(-12deg)");
+    else { pic(false, "left:0;top:-4%"); pic(true, "right:-6%;bottom:-8%"); }
   }
   return d;
 }

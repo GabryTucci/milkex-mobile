@@ -5,6 +5,7 @@
    Record personale salvato sul computer; classifica di tutti gli utenti di MILKeX su GitHub. */
 (() => {
   if (window.MX_GAME_OPEN) return;
+  const BASE = (document.currentScript && document.currentScript.src || "").replace(/milk-game\.js.*$/, "") || "/";
   // fuori dalla home (editor, AI) il gioco c'è solo per le attese: niente pulsante fisso, si apre da "Gioca nell'attesa"
   if (!document.querySelector("main") && !window.MX_PLAYGROUND) document.documentElement.classList.add("mxwaitonly");
   const dark = () => document.documentElement.dataset.theme === "dark";
@@ -31,6 +32,18 @@ html.mxplaying #offline{display:none!important}
 @media (max-width:699px){.gamebtn{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:48px;height:44px;border-radius:14px}.gamebtn svg{width:32px;height:28px}}
 .mxgame{position:fixed;inset:0;z-index:8000;background:#0b0814;touch-action:none;cursor:crosshair}
 .mxgame[hidden]{display:none}
+#mxchoose{position:fixed;inset:0;z-index:8300;display:grid;place-items:center;background:rgba(29,23,38,.35);padding:16px;box-sizing:border-box;animation:mxcIn .2s ease}
+@keyframes mxcIn{from{opacity:0}}
+#mxchoose .mxc{width:min(440px,100%);background:#fffcf6;border:1px solid rgba(42,34,54,.12);border-radius:22px;padding:22px;box-shadow:0 24px 60px -20px rgba(42,34,54,.5);
+  font-family:"Latin Modern","CMU Serif",Georgia,serif;color:#2a2236;text-align:center}
+#mxchoose .k{font-family:"Geist Mono",ui-monospace,monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#7a4fd0}
+#mxchoose h3{font-weight:400;font-size:28px;margin:2px 0 14px}
+#mxchoose button{display:block;width:100%;text-align:left;margin:8px 0;padding:12px 16px;border-radius:14px;border:1px solid rgba(42,34,54,.14);background:#fff;cursor:pointer;font:inherit;color:inherit}
+#mxchoose button:hover{border-color:#db6a2c}
+#mxchoose button b{display:block;font-weight:400;font-size:21px}#mxchoose button b em{color:#db6a2c}
+#mxchoose button b.gth{font-family:"UnifrakturMaguntia","Old English Text MT",serif;color:#9e1328}
+#mxchoose button span{font-style:italic;font-size:14px;color:#6a6276}
+#mxchoose button.no{text-align:center;border:0;background:none;color:#6a6276;font-size:15px}
 /* nell'attesa della compilazione: finestra più piccola sopra la pagina, così si vede che MILKeX sta ancora lavorando */
 .mxgame.mini{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1000px,72vw);height:min(700px,76vh);border-radius:20px;overflow:hidden;
   border:1px solid rgba(239,234,248,.18);box-shadow:0 30px 90px rgba(0,0,0,.55),0 0 0 100vmax rgba(11,8,20,.28)}
@@ -138,6 +151,22 @@ html.mxplaying.mxmini{overflow:auto!important}
     ["Doppia fenditura", "#a184ec", (c, k) => { c.fillRect(-16, -16, 4, 10); c.fillRect(-16, -2, 4, 4); c.fillRect(-16, 6, 4, 10);
       for (let y = -15; y <= 15; y += 2) { const I = Math.cos(y * .55 + Math.sin(k) * .3) ** 2 * Math.exp(-y * y / 260); c.globalAlpha = .25 + .75 * I; c.fillRect(2, y, 6 + 10 * I, 1.6); } c.globalAlpha = 1; }],
     ["Navier-Stokes", "#f2914f", (c, k) => { c.beginPath(); c.moveTo(0, -18); c.bezierCurveTo(10, -6, 16, 2, 14, 8); c.bezierCurveTo(12, 16, -12, 16, -14, 8); c.bezierCurveTo(-16, 2, -10, -6, 0, -18); c.fill(); c.globalAlpha = .5; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(-5 + Math.sin(k) * 2, 2, 3, 5, .4, 0, 6.283); c.fill(); c.globalAlpha = 1; }]];
+  // gli stessi alieni, disegnabili su un'altra tela (Flappy Mimì): occhi che guardano verso lookX
+  window.MX_ALIEN = (c, x, y, i, t, lookX, sc = 1.35) => {
+    const [name, col, draw] = SCARY[i % SCARY.length], k = t * .003 + i;
+    c.save(); c.translate(x, y + Math.sin(k) * 1.5); c.scale(sc, sc);
+    c.fillStyle = col; c.strokeStyle = col; c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = 1;
+    draw(c, k);
+    const look = Math.max(-1.4, Math.min(1.4, (lookX - x) / 120));
+    for (const ex of [-6, 6]) {
+      c.fillStyle = "#fff"; c.beginPath(); c.arc(ex, -3, 3.6, 0, 6.283); c.fill();
+      c.fillStyle = "#1d1726"; c.beginPath(); c.arc(ex + look, -2, 1.8, 0, 6.283); c.fill();
+    }
+    c.strokeStyle = "#1d1726"; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-9, -8); c.lineTo(-3, -6); c.moveTo(9, -8); c.lineTo(3, -6); c.stroke();
+    c.restore();
+    return { name, col };
+  };
+  window.MX_ALIEN_N = SCARY.length;
   // un cuore disegnato come una μ: la gamba sinistra scende a punta, l'arco destro chiude il cuore
   const MUHEART = `<svg viewBox="0 0 30 26"><path d="M15 24C10 20 3 15 3 9C3 5 6 2.5 9.5 2.5C12 2.5 14 4 15 6C16 4 18 2.5 20.5 2.5C24 2.5 27 5 27 9C27 15 20 20 15 24Z" fill="#c8243c" stroke="#ff6f7a" stroke-width="1.2"/>
 <path d="M11.5 7V21M11.5 10V14C11.5 16.5 13 17.6 15 17.6C17 17.6 18.5 16.5 18.5 14V7M18.5 14C18.5 16.5 19.2 17.6 20.6 17.6" fill="none" stroke="#fff4e6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="skewX(-10) translate(2 0)"/></svg>`;
@@ -395,8 +424,31 @@ html.mxplaying.mxmini{overflow:auto!important}
   // MILKeX Mobile: il gioco parte dalla sezione Giochi; il pulsante serve solo per uscire
   if (window.MX_PLAYGROUND) setInterval(() => { btn.style.display = box.hidden ? "none" : ""; }, 400);
   let mini = false;   // aperto da "Gioca nell'attesa": finestra ridotta
-  window.MX_GAME_OPEN = () => { if (box.hidden) { mini = !window.MX_PLAYGROUND; btn.click(); } };
-  window.MX_GAME_CLOSE = () => { if (!box.hidden) btn.click(); };
+  const openNight = () => { if (box.hidden) { mini = !window.MX_PLAYGROUND; btn.click(); } };
+  // Flappy Mimì (tema chiaro): si carica la prima volta che serve, insieme al disegno di Mimì se la pagina non ce l'ha
+  const load = src => new Promise((ok, ko) => { const s = document.createElement("script"); s.src = BASE + src; s.onload = ok; s.onerror = ko; document.body.append(s); });
+  window.MX_FLAPPY = async () => {
+    if (!window.MX_COW) { window.MX_COW_LIB = 1; await load("milk-cow.js").catch(() => { }); }
+    if (!window.MX_FLAPPY_OPEN) await load("milk-flappy.js");
+    window.MX_FLAPPY_OPEN(!window.MX_PLAYGROUND);
+  };
+  // nell'attesa, col tema chiaro, si sceglie il gioco
+  function chooser() {
+    document.getElementById("mxchoose")?.remove();
+    const d = document.createElement("div"); d.id = "mxchoose";
+    d.innerHTML = `<div class="mxc"><div class="k">Gioca nell'attesa</div><h3>Quale gioco?</h3>
+      <button data-g="f"><b>Flappy <em>Mimì</em></b><span>Mimì vola tra le barriere di potenziale e le attraversa per effetto tunnel</span></button>
+      <button data-g="n"><b class="gth">Nightmare</b><span>before the exam: difendi la mucca dai concetti che fanno paura</span></button>
+      <button data-g="x" class="no">Annulla</button></div>`;
+    d.onclick = e => { const b = e.target.closest("button"); if (!b && e.target !== d) return; d.remove(); if (!b) return;
+      if (b.dataset.g === "f") window.MX_FLAPPY(); else if (b.dataset.g === "n") openNight(); };
+    document.body.append(d);
+  }
+  window.MX_GAME_OPEN = opts => {
+    if (opts && opts.wait && dark() === false) return chooser();
+    openNight();
+  };
+  window.MX_GAME_CLOSE = () => { if (window.MX_FLAPPY_CLOSE) window.MX_FLAPPY_CLOSE(); if (!box.hidden) btn.click(); };
   // mentre si gioca nell'attesa: una pillola in alto dice a che punto è la compilazione e avvisa quando ha finito
   let pill = null;
   window.MX_WAIT_STATUS = (text, done, ok = true) => {
