@@ -444,3 +444,37 @@ body:has(.s-conv) #mxhelp{display:none!important}
 .msg.mx-new{animation:msgIn .42s cubic-bezier(.2,.8,.2,1) both;transform-origin:left bottom}.msg.mine.mx-new{transform-origin:right bottom}
 @keyframes msgIn{from{opacity:0;transform:translateY(10px) scale(.94)}to{opacity:1;transform:none}}
 :root.noanim .msg.mx-new{animation:none}
+.round,.round.hot{padding:0!important}.round>svg,.round>img{display:block;flex:none}
+/* inviti da accettare */
+.proj.inv{border-color:rgba(219,106,44,.45)}
+.proj.inv.busy{opacity:.5;pointer-events:none}
+.invok{padding:.5rem .9rem;border-radius:2rem;background:#db6a2c;color:#fff;font-weight:600;font-size:.9rem;flex:none}
+.invno{width:2.2rem;height:2.2rem;border-radius:50%;display:grid;place-items:center;background:var(--glass);border:1px solid var(--line);color:var(--mut);flex:none;padding:0}
+.invno svg{width:1rem;height:1rem}
+:root[data-theme="light"] .invok{color:#fff!important}
+/* barra di ricerca (PDF e codice) */
+.findbar{display:flex;align-items:center;gap:.35rem;padding:.5rem .7rem;background:rgba(28,21,43,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);flex:none;z-index:4;animation:fbIn .22s ease both}
+.findbar[hidden]{display:none}
+@keyframes fbIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.findbar .fin{flex:1;min-width:0;display:flex;align-items:center;gap:.45rem;padding:0 .7rem;height:2.4rem;border-radius:1.2rem;background:var(--glass);border:1px solid var(--line);color:var(--mut)}
+.findbar .fin:focus-within{border-color:rgba(242,145,79,.7)}
+.findbar .fin svg{width:1.05rem;height:1.05rem;flex:none}
+.findbar input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--ink);font:inherit;font-size:16px;-webkit-user-select:text;user-select:text}
+.findbar input::-webkit-search-cancel-button{display:none}
+.findbar .fcnt{font-size:.78rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.findbar.nomatch .fin{border-color:rgba(217,83,79,.7)}.findbar.nomatch .fcnt{color:#e5736f}
+.fnav{width:2.3rem;height:2.3rem;border-radius:50%;display:grid;place-items:center;padding:0;flex:none;color:var(--ink)}
+.fnav:active{background:var(--glass2)}
+.fnav svg{width:1.15rem;height:1.15rem}
+:root[data-theme="light"] .findbar{background:rgba(246,241,232,.94)}
+:root[data-theme="light"] .findbar .fin{background:#fff}
+/* risultati nel PDF */
+.fhit{position:absolute;background:rgba(255,196,0,.38);border-radius:2px;pointer-events:none;mix-blend-mode:multiply}
+.fhit.cur{background:rgba(240,110,30,.55);box-shadow:0 0 0 2px rgba(219,106,44,.85)}
+/* risultati nel codice: strato dietro al testo */
+.edwrap{flex:1;position:relative;min-height:0;background:#1b1526}
+.edwrap .editor{position:absolute;inset:0;height:100%;background:transparent!important;z-index:1}
+.edhl{position:absolute;inset:0;overflow:hidden;box-sizing:border-box;padding:1rem 1rem calc(var(--bot) + 6rem);font:15px/1.55 "SF Mono",Menlo,Consolas,monospace;tab-size:2;
+  white-space:pre-wrap;overflow-wrap:break-word;word-wrap:break-word;color:transparent;pointer-events:none}
+.edhl mark{color:transparent;background:rgba(255,196,0,.32);border-radius:2px}
+.edhl mark.cur{background:rgba(240,110,30,.6);box-shadow:0 0 0 1px #f0884a}

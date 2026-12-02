@@ -259,12 +259,16 @@ function homeScreen() {
   const me = store.get("me") || {};
   const list = h("div", {}), q = h("input", { type: "search", placeholder: "Cerca un progetto", oninput: () => draw() });
   const refreshBtn = h("button", { class: "round", "aria-label": "Aggiorna", onclick: () => load(true) }, icon("sync"));
-  let projects = (store.get("projects") || []).map(withFresh), offline = false;
+  let projects = (store.get("projects") || []).map(withFresh), offline = false, invites = [];
   const draw = () => {
     const f = q.value.trim().toLowerCase();
     const items = projects.filter(p => !f || p.name.toLowerCase().includes(f) || p.owner.toLowerCase().includes(f));
     list.replaceChildren();
     if (offline) list.append(h("div", { class: "offline" }, "Senza rete: si aprono i PDF già scaricati"));
+    if (invites.length) {
+      list.append(h("div", { class: "sect" }, invites.length === 1 ? "Un invito da accettare" : `${invites.length} inviti da accettare`));
+      invites.forEach(i => list.append(inviteCard(i)));
+    }
     const mine = items.filter(p => p.owner === me.login), shared = items.filter(p => p.owner !== me.login);
     const sec = (title, arr) => { if (!arr.length) return; list.append(h("div", { class: "sect" }, title)); arr.forEach((p, i) => list.append(card(p, i))); };
     sec("I tuoi progetti", mine); sec("Condivisi con te", shared);
@@ -277,7 +281,33 @@ function homeScreen() {
         h("span", { class: "pill" + (p.info.source === "github" ? " ok" : "") }, p.info.source === "github" ? "da GitHub" : "dal PC"), p.info.summaries ? h("span", { class: "pill" }, "riepiloghi") : ""]
         : [p.owner !== me.login ? "di " + p.owner + " · " : "", "nessun PDF: tocca per compilarlo"])),
     h("span", { class: "chev" }, icon("right")));
+  // inviti di GitHub ai progetti dei colleghi: si accettano o si rifiutano da qui, come sul computer
+  const inviteCard = i => {
+    const name = i.repository.name.replace(/-/g, " ");
+    const act = async ok => {
+      card.classList.add("busy");
+      try {
+        await gh(`/user/repository_invitations/${i.id}`, { method: ok ? "PATCH" : "DELETE" });
+        invites = invites.filter(x => x.id !== i.id);
+        toast(ok ? `Ora lavori a ${name} insieme a ${i.inviter?.login || "un collega"}` : "Invito rifiutato", 3000);
+        ok ? load(true) : draw();
+      } catch (e) { card.classList.remove("busy"); toast(e.message, 4000); }
+    };
+    const card = h("div", { class: "proj inv" },
+      h("div", { class: "thumb" }, (name[0] || "?").toUpperCase()),
+      h("div", { class: "t" }, h("b", {}, name), h("small", {}, `${i.inviter?.login || "Un collega"} ti invita a lavorare insieme`)),
+      h("button", { class: "invno", "aria-label": "Rifiuta", onclick: async () => {
+        const v = await sheet("Rifiutare l'invito?", `Non avrai accesso a ${name}. Il collega potrà invitarti di nuovo.`, [{ label: "Rifiuta", value: true }, { label: "Annulla", ghost: true }]);
+        if (v) act(false); } }, icon("close")),
+      h("button", { class: "invok", onclick: () => act(true) }, "Accetta"));
+    return card;
+  };
+  const loadInvites = async () => {
+    try { invites = (await gh("/user/repository_invitations?per_page=100")).filter(i => i.repository); } catch { invites = []; }
+    draw();
+  };
   const load = async force => {
+    loadInvites();
     refreshBtn.disabled = true; refreshBtn.firstChild.style.animation = "ringSpin 1s linear infinite";
     if (!projects.length) list.replaceChildren(...Array.from({ length: 5 }, () => h("div", { class: "skel" })));
     try { projects = await listProjects(); offline = false; }
@@ -462,6 +492,26 @@ function convScreen(c) {
   return scr;
 }
 
+// ---------- barra di ricerca (PDF e codice LaTeX): campo, «3 di 12», precedente / successivo, chiudi
+function findBar(ph, onQuery, onStep, onClose) {
+  const inp = h("input", { type: "search", placeholder: ph, enterkeyhint: "search", autocapitalize: "off", autocomplete: "off", spellcheck: "false" });
+  const cnt = h("span", { class: "fcnt" });
+  const B = (lab, d, fn) => h("button", { class: "fnav", "aria-label": lab, onclick: fn }, icon(d));
+  const up = B("Precedente", "up", () => onStep(-1)), down = B("Successivo", "down", () => onStep(1));
+  const bar = h("div", { class: "findbar", hidden: true }, h("div", { class: "fin" }, icon("search"), inp, cnt), up, down, B("Chiudi ricerca", "close", () => api.close()));
+  let t = 0;
+  inp.oninput = () => { clearTimeout(t); t = setTimeout(() => onQuery(inp.value.trim()), 220); };
+  inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); onStep(e.shiftKey ? -1 : 1); } if (e.key === "Escape") api.close(); };
+  const api = {
+    el: bar,
+    open() { bar.hidden = false; requestAnimationFrame(() => { inp.focus(); inp.select(); }); if (inp.value.trim()) onQuery(inp.value.trim()); },
+    close() { bar.hidden = true; inp.blur(); onClose(); },
+    toggle() { bar.hidden ? api.open() : api.close(); },
+    count(i, n, busy) { cnt.textContent = busy ? "…" : !inp.value.trim() ? "" : n ? `${i + 1} di ${n}` : "nessuno"; bar.classList.toggle("nomatch", !busy && !!inp.value.trim() && !n); },
+  };
+  return api;
+}
+
 // ---------- visualizzatore PDF
 function viewerScreen(p) {
   const pages = h("div", { class: "pages" }), view = h("div", { class: "viewer" }, pages), num = h("div", { class: "pgnum" });
@@ -474,9 +524,51 @@ function viewerScreen(p) {
     onclick: () => go(() => viewerScreen({ ...p, isSum: true, full: p.full, info: { ...p.info, pdf: p.info.summaries } })) }, icon("book")) : null;
   const mine = p.owner?.toLowerCase() === ((store.get("me") || {}).login || "").toLowerCase();
   const shareBtn = !sum && mine ? h("button", { class: "round", "aria-label": "Condividi", title: "Condividi", onclick: () => shareSheet(p) }, icon("users")) : null;
+  // ricerca nel PDF: i risultati sono rettangoli in proporzione alla pagina, così restano giusti a ogni zoom
+  let hits = [], hi = -1, fq = "", ftexts = null;
+  const paintHits = d => {
+    d.querySelectorAll(".fhit").forEach(x => x.remove());
+    const n = +d.dataset.n;
+    hits.forEach((x, k) => { if (x.page === n) d.append(h("div", { class: "fhit" + (k === hi ? " cur" : ""), style: `left:${x.l * 100}%;top:${x.t * 100}%;width:${x.w * 100}%;height:${x.h * 100}%` })); });
+  };
+  const paintAll = () => pages.querySelectorAll(".pg[data-n]").forEach(paintHits);
+  const fGo = () => {
+    fb.count(hi, hits.length);
+    paintAll();
+    const x = hits[hi]; if (!x) return;
+    const pg = pages.querySelector(`.pg[data-n="${x.page}"]`); if (!pg) return;
+    view.scrollTo({ top: pg.offsetTop + x.t * pg.offsetHeight - view.clientHeight / 3, left: Math.max(0, pg.offsetLeft + x.l * pg.offsetWidth - view.clientWidth / 3), behavior: "smooth" });
+  };
+  const fRun = async q => {
+    fq = q.toLocaleLowerCase(); hits = []; hi = -1;
+    if (!fq || !doc) { fb.count(0, 0); paintAll(); return; }
+    fb.count(0, 0, true);
+    if (!ftexts) {
+      ftexts = [];
+      for (let i = 1; i <= doc.numPages; i++) {
+        const pg = await doc.getPage(i), vp = pg.getViewport({ scale: 1 });
+        ftexts.push({ vp, items: (await pg.getTextContent()).items.filter(it => it.str) });
+      }
+    }
+    if (q.toLocaleLowerCase() !== fq) return;   // nel frattempo l'utente ha scritto altro
+    ftexts.forEach(({ vp, items }, k) => items.forEach(it => {
+      const s = it.str.toLocaleLowerCase(); let j = s.indexOf(fq);
+      while (j >= 0) {
+        const fh = Math.hypot(it.transform[2], it.transform[3]) || it.height || 10, x0 = it.transform[4] + it.width * j / s.length;
+        const r = vp.convertToViewportRectangle([x0, it.transform[5] - fh * 0.25, x0 + it.width * fq.length / s.length, it.transform[5] + fh * 0.85]);
+        hits.push({ page: k + 1, l: Math.min(r[0], r[2]) / vp.width, t: Math.min(r[1], r[3]) / vp.height, w: Math.abs(r[2] - r[0]) / vp.width, h: Math.abs(r[3] - r[1]) / vp.height });
+        j = s.indexOf(fq, j + fq.length);
+      }
+    }));
+    const mid = view.scrollTop + view.clientHeight / 3, cur = [...pages.children].findIndex(c => c.offsetTop + c.offsetHeight > mid) + 1;
+    hi = hits.length ? Math.max(0, hits.findIndex(x => x.page >= cur)) : -1;
+    fGo();
+  };
+  const fb = findBar("Cerca nel PDF", fRun, d => { if (!hits.length) return; hi = (hi + d + hits.length) % hits.length; fGo(); }, () => { hits = []; hi = -1; paintAll(); });
+  const findBtn = h("button", { class: "round", "aria-label": "Cerca nel PDF", title: "Cerca nel PDF", onclick: () => { if (!doc) return toast("Il PDF non è ancora aperto"); fb.toggle(); } }, icon("search"));
   const scr = h("div", { class: "screen s-view" },
-    h("div", { class: "bar" }, h("button", { class: "round", "aria-label": "Indietro", onclick: () => history.back() }, sum ? backIcon() : icon("home")), title, shareBtn, riep, dl),
-    view, num,
+    h("div", { class: "bar" }, h("button", { class: "round", "aria-label": "Indietro", onclick: () => history.back() }, sum ? backIcon() : icon("home")), title, findBtn, shareBtn, riep, dl),
+    fb.el, view, num,
     h("div", { class: "dock" },
       h("button", { class: sum ? "main" : "", onclick: () => scr.toc() }, icon("list"), "Indice"),
       sum ? null : h("button", { onclick: () => go(() => filesScreen(p)) }, icon("code"), "Modifica"),
@@ -494,6 +586,7 @@ function viewerScreen(p) {
       if (r.offline) toast("Senza rete: questo è il PDF salvato sul dispositivo");
       scr.data = r.data;
       doc = await pdfjsLib.getDocument({ data: new Uint8Array(r.data.slice(0)), isEvalSupported: false }).promise;
+      ftexts = null;
       layout();
     } catch (e) {
       pages.replaceChildren(h("div", { class: "empty" }, icon("close"), h("div", {}, "Non riesco ad aprire il PDF: " + e.message)));
@@ -523,6 +616,7 @@ function viewerScreen(p) {
     const c = h("canvas", { width: Math.floor(vp.width), height: Math.floor(vp.height) });
     await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
     d.replaceChildren(c);
+    paintHits(d);
     try {
       const vl = page.getViewport({ scale: w / v1.width });
       for (const a of await page.getAnnotations({ intent: "display" })) {
@@ -669,6 +763,9 @@ function viewerScreen(p) {
     if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: file.name }); return; } catch (e) { if (e.name === "AbortError") return; } }
     const a = h("a", { href: URL.createObjectURL(file), download: file.name }); document.body.append(a); a.click(); a.remove();
   }
+  // barra per scorrere veloce, con il numero di pagina (milk-scrub.js)
+  if (window.MXScrub) MXScrub(view, { page: () => { if (!doc) return null; const mid = view.scrollTop + view.clientHeight / 2;
+    const pg = [...pages.children].find(c => c.offsetTop + c.offsetHeight > mid); return pg?.dataset.n ? [pg.dataset.n, doc.numPages] : null; } });
   setTimeout(() => scr.reload(false), 60);
   return scr;
 }
@@ -897,11 +994,33 @@ function editScreen(p, path) {
     h("button", { onpointerdown: e => { e.preventDefault(); e.currentTarget._x = e.clientX; },
       onpointerup: e => { if (Math.abs(e.clientX - (e.currentTarget._x ?? 1e9)) < 10) ins(k); e.currentTarget._x = null; },
       onpointercancel: e => { e.currentTarget._x = null; } }, k.trim())));
-  ta.oninput = () => { save.disabled = ta.value === orig; };
+  // ricerca nel codice: le occorrenze si colorano su uno strato dietro al testo (stessa impaginazione del campo)
+  const hl = h("div", { class: "edhl", "aria-hidden": "true" });
+  let fm = [], fi = -1, fq2 = "", ft = 0;
+  const escH = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+  const fPaint = scroll => {
+    if (!fm.length) { hl.innerHTML = ""; fb.count(0, 0); return; }
+    const v = ta.value; let out = "", at = 0;
+    fm.forEach((a, k) => { out += escH(v.slice(at, a)) + `<mark${k === fi ? ' class="cur"' : ""}>` + escH(v.slice(a, a + fq2.length)) + "</mark>"; at = a + fq2.length; });
+    hl.innerHTML = out + escH(v.slice(at)) + "\n";
+    fb.count(fi, fm.length);
+    if (scroll) { const m = hl.querySelector("mark.cur"); if (m) ta.scrollTop = Math.max(0, m.offsetTop - ta.clientHeight / 3); }
+    hl.scrollTop = ta.scrollTop;
+  };
+  const fFind = (q, keep) => {
+    fq2 = q; fm = [];
+    if (q) { const v = ta.value.toLocaleLowerCase(), k = q.toLocaleLowerCase(); let j = v.indexOf(k); while (j >= 0) { fm.push(j); j = v.indexOf(k, j + k.length); } }
+    if (!keep) { const c = ta.selectionStart || 0; fi = fm.length ? Math.max(0, fm.findIndex(a => a >= c)) : -1; } else fi = Math.min(fi, fm.length - 1);
+    fPaint(!keep);
+  };
+  const fb = findBar("Cerca nel codice", q => fFind(q), d => { if (!fm.length) return; fi = (fi + d + fm.length) % fm.length; fPaint(true); }, () => { fm = []; fPaint(); });
+  ta.addEventListener("scroll", () => { hl.scrollTop = ta.scrollTop; }, { passive: true });
+  ta.oninput = () => { save.disabled = ta.value === orig; if (fq2 && !fb.el.hidden) { clearTimeout(ft); ft = setTimeout(() => fFind(fq2, true), 250); } };
+  const findBtn = h("button", { class: "round", "aria-label": "Cerca nel codice", title: "Cerca nel codice", onclick: () => fb.toggle() }, icon("search"));
   const scr = h("div", { class: "screen" },
     h("div", { class: "bar" }, h("button", { class: "round", "aria-label": "Indietro", onclick: () => leave() }, backIcon()),
-      h("h1", {}, path.split("/").pop(), h("small", {}, p.info?.name || p.name)), save),
-    keys, ta);
+      h("h1", {}, path.split("/").pop(), h("small", {}, p.info?.name || p.name)), findBtn, save),
+    fb.el, keys, h("div", { class: "edwrap" }, hl, ta));
   const leave = async () => {
     if (ta.value !== orig) {
       const v = await sheet("Modifiche non salvate", "Vuoi salvarle su GitHub prima di uscire?", [{ label: "Salva", value: "s" }, { label: "Esci senza salvare", value: "x", ghost: true }]);
