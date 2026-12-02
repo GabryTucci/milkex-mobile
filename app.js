@@ -1171,7 +1171,7 @@ function gamesScreen() {
         () => dark() ? "Nel mondo astronomico c'è Mumù: fluttua nello spazio, lanciala e la gravità delle galassie la attira. Col tema chiaro trovi Mimì." : "Nel mondo quantistico c'è Mimì: pietra di uranio che emette raggi gamma, scatola e scanner a raggi X. Col tema scuro trovi Mumù nello spazio.",
         () => go(labScreen), labArt(), true),
       card("gnight", "Nightmare before the exam", "minigioco", "La notte prima dell'esame i concetti che fanno paura attaccano Mumù nella sua navicella. Difendila, raccogli gli aiuti, entra in classifica.",
-        () => window.MX_GAME_OPEN && window.MX_GAME_OPEN(), nightArt()),
+        () => window.MX_GAME_OPEN && window.MX_GAME_OPEN(), nightArt(), "ship"),
       card("gflap", "Quantum Mimì", "minigioco", "Mimì vola nel campo quantistico tra le barriere di potenziale: prendi la ψ e le attraversa per effetto tunnel. Attenta agli alieni.",
         () => window.MX_FLAPPY && window.MX_FLAPPY(), flapArt(), "mimi"))));
 }
@@ -1249,25 +1249,20 @@ function nightArt() {
     <path d="M60 68l-6 14M60 68l6 14" stroke="#ff5a6e" stroke-width="2.5" stroke-linecap="round" opacity=".0"/>
     <circle cx="44" cy="58" r="2.5" fill="#ff5a6e"/><circle cx="80" cy="54" r="2.5" fill="#c46bff"/>
     <path d="M36 120l14-28h20l14 28z" fill="url(#gbeam)"/>
-    <g transform="translate(60 84) scale(1.45)">
-      <path d="M-11-10a11 12 0 0 1 22 0" fill="rgba(196,168,255,.25)" stroke="#c4a8ff" stroke-width="1.4"/>
-      <circle cx="0" cy="-10" r="7.5" fill="#fbf7ef" stroke="#2a2236" stroke-width="1.6"/>
-      <path d="M-5-17l-3-4M5-17l3-4" stroke="#2a2236" stroke-width="1.6" stroke-linecap="round"/>
-      <circle cx="-3" cy="-12" r="2.6" fill="#fff" stroke="#2a2236" stroke-width="1"/><circle cx="3" cy="-12" r="2.6" fill="#fff" stroke="#2a2236" stroke-width="1"/>
-      <circle cx="-3" cy="-12" r=".9" fill="#2a2236"/><circle cx="3" cy="-12" r=".9" fill="#2a2236"/>
-      <ellipse cx="0" cy="-5.5" rx="2.2" ry="2.6" fill="#2a2236"/>
-      <path d="M9-16q2 3 0 4.5q-2-1.5 0-4.5z" fill="#8fd3ff"/>
-      <ellipse cx="0" cy="0" rx="26" ry="7" fill="#2a2140" stroke="#c4a8ff" stroke-width="1.6"/>
-      <circle cx="-14" cy="0" r="1.6" fill="#f2914f"/><circle cx="0" cy="2" r="1.6" fill="#f2914f"/><circle cx="14" cy="0" r="1.6" fill="#f2914f"/>
-    </g>
   </svg>`;
 }
 function svgEl(markup, cows) {
   const d = document.createElement("div"); d.className = "gpic"; d.innerHTML = markup;
-  if (cows && window.MILK_COW_PIC) {
+  if (cows && (window.MILK_COW_PIC || cows === "ship")) {
     // le stesse mucche dell'app: Mimì in alto a sinistra, Mumù in basso a destra
     const pic = (astro, css) => { const c = document.createElement("canvas"); c.width = c.height = astro ? 260 : 200; c.className = "gcow" + (astro ? " big" : ""); c.style.cssText = css; window.MILK_COW_PIC(c, astro, astro ? 2.1 : 2.3); d.append(c); };
-    if (cows === "mimi") pic(false, "left:-6%;top:22%;transform:rotate(-12deg)");
+    if (cows === "ship") {   // Nightmare: la navicella di Mumù, la stessa del gioco (con la lucina dell'antenna che lampeggia)
+      const c = document.createElement("canvas"), R = Math.min(3, devicePixelRatio || 1);
+      c.width = c.height = 120 * R; c.className = "gcow"; c.style.cssText = "left:0;top:0;width:100%;height:100%"; d.append(c);
+      let last = 0; const tick = t => { if (!c.isConnected && last) return; requestAnimationFrame(tick); if (t - last < 100) return; last = t;
+        if (!window.MX_DRAW_SHIP) return; const g = c.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); window.MX_DRAW_SHIP(c, 60 * R, 84 * R, 1.5 * R, t); };
+      requestAnimationFrame(tick);
+    } else if (cows === "mimi") pic(false, "left:-6%;top:22%;transform:rotate(-12deg)");
     else { pic(false, "left:0;top:-4%"); pic(true, "right:-6%;bottom:-8%"); }
   }
   return d;

@@ -263,52 +263,54 @@ html.mxplaying.mxmini{overflow:auto!important}
     }
     ctx.drawImage(lab, a.x - lab.width / 4, a.y + 24, lab.width / 2, lab.height / 2);
   }
-  function drawShip(t) {   // la mucca astronauta (Mumù) dentro la sua navicella, con qualche dettaglio da nerd
-    const x = G.ship.x, y = BY - 60;
-    ctx.save(); ctx.translate(x, y);
-    const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 36); g.addColorStop(0, "rgba(242,145,79,.22)"); g.addColorStop(1, "rgba(242,145,79,0)");
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 36, 0, 6.283); ctx.fill();
+  function drawShip(t, c = ctx, sx = G.ship.x, sy = BY - 60, score = G.score) {   // la mucca astronauta (Mumù) dentro la sua navicella, con qualche dettaglio da nerd
+    const x = sx, y = sy;
+    c.save(); c.translate(x, y);
+    const g = c.createRadialGradient(0, 0, 4, 0, 0, 36); g.addColorStop(0, "rgba(242,145,79,.22)"); g.addColorStop(1, "rgba(242,145,79,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, 36, 0, 6.283); c.fill();
     // fiamma del propulsore sotto lo scafo, che sfarfalla
     const fl = 7 + Math.sin(t * .05) * 2 + Math.sin(t * .13) * 1.2;
-    const fg = ctx.createLinearGradient(0, 16, 0, 18 + fl); fg.addColorStop(0, "rgba(255,236,160,.95)"); fg.addColorStop(.5, "rgba(242,145,79,.7)"); fg.addColorStop(1, "rgba(122,79,208,0)");
-    ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(-6, 16); ctx.quadraticCurveTo(0, 18 + fl * 1.6, 6, 16); ctx.closePath(); ctx.fill();
+    const fg = c.createLinearGradient(0, 16, 0, 18 + fl); fg.addColorStop(0, "rgba(255,236,160,.95)"); fg.addColorStop(.5, "rgba(242,145,79,.7)"); fg.addColorStop(1, "rgba(122,79,208,0)");
+    c.fillStyle = fg; c.beginPath(); c.moveTo(-6, 16); c.quadraticCurveTo(0, 18 + fl * 1.6, 6, 16); c.closePath(); c.fill();
     // antenna con la lucina che lampeggia
-    ctx.strokeStyle = "#8f86a8"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(19, 6); ctx.lineTo(23, -10); ctx.stroke();
-    const on = (t % 1200) < 600; ctx.fillStyle = on ? "#7fe07a" : "#2f5a33"; ctx.beginPath(); ctx.arc(23, -10.5, 2, 0, 6.283); ctx.fill();
-    if (on) { ctx.fillStyle = "rgba(127,224,122,.25)"; ctx.beginPath(); ctx.arc(23, -10.5, 4.5, 0, 6.283); ctx.fill(); }
+    c.strokeStyle = "#8f86a8"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(19, 6); c.lineTo(23, -10); c.stroke();
+    const on = (t % 1200) < 600; c.fillStyle = on ? "#7fe07a" : "#2f5a33"; c.beginPath(); c.arc(23, -10.5, 2, 0, 6.283); c.fill();
+    if (on) { c.fillStyle = "rgba(127,224,122,.25)"; c.beginPath(); c.arc(23, -10.5, 4.5, 0, 6.283); c.fill(); }
     // scafo: disco con la cupola bassa e le linee dei pannelli
-    const hg = ctx.createLinearGradient(0, 2, 0, 18); hg.addColorStop(0, "#3a2f58"); hg.addColorStop(1, "#1c1530");
-    ctx.fillStyle = hg; ctx.strokeStyle = "#c4a8ff"; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.ellipse(0, 10, 29, 9, 0, 0, 6.283); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = "rgba(196,168,255,.35)"; ctx.lineWidth = .8;
-    ctx.beginPath(); ctx.ellipse(0, 10, 21, 5.5, 0, 0, 6.283); ctx.stroke();
-    for (const px of [-18, -9, 9, 18]) { ctx.beginPath(); ctx.moveTo(px, 4.2 + Math.abs(px) * .05); ctx.lineTo(px * 1.12, 16.5 - Math.abs(px) * .08); ctx.stroke(); }
+    const hg = c.createLinearGradient(0, 2, 0, 18); hg.addColorStop(0, "#3a2f58"); hg.addColorStop(1, "#1c1530");
+    c.fillStyle = hg; c.strokeStyle = "#c4a8ff"; c.lineWidth = 1.6;
+    c.beginPath(); c.ellipse(0, 10, 29, 9, 0, 0, 6.283); c.fill(); c.stroke();
+    c.strokeStyle = "rgba(196,168,255,.35)"; c.lineWidth = .8;
+    c.beginPath(); c.ellipse(0, 10, 21, 5.5, 0, 0, 6.283); c.stroke();
+    for (const px of [-18, -9, 9, 18]) { c.beginPath(); c.moveTo(px, 4.2 + Math.abs(px) * .05); c.lineTo(px * 1.12, 16.5 - Math.abs(px) * .08); c.stroke(); }
     // rivetti sul bordo
-    ctx.fillStyle = "rgba(233,220,192,.6)"; for (let a = 0; a < 6.283; a += .5) { const rx = Math.cos(a) * 26.5, ry = 10 + Math.sin(a) * 7.6; if (ry > 9) { ctx.beginPath(); ctx.arc(rx, ry, .7, 0, 6.283); ctx.fill(); } }
+    c.fillStyle = "rgba(233,220,192,.6)"; for (let a = 0; a < 6.283; a += .5) { const rx = Math.cos(a) * 26.5, ry = 10 + Math.sin(a) * 7.6; if (ry > 9) { c.beginPath(); c.arc(rx, ry, .7, 0, 6.283); c.fill(); } }
     // fila di LED che contano in binario (il punteggio, bit per bit)
-    const bits = (G.score >> 0) & 255;
+    const bits = (score >> 0) & 255;
     for (let b = 0; b < 8; b++) { const lit = (bits >> (7 - b)) & 1, lx = -12.25 + b * 3.5;
-      ctx.fillStyle = lit ? "#f2914f" : "rgba(242,145,79,.22)"; ctx.beginPath(); ctx.arc(lx, 13.4, 1.15, 0, 6.283); ctx.fill(); }
+      c.fillStyle = lit ? "#f2914f" : "rgba(242,145,79,.22)"; c.beginPath(); c.arc(lx, 13.4, 1.15, 0, 6.283); c.fill(); }
     // decalcomania ħ sul fianco
-    ctx.fillStyle = "rgba(196,168,255,.85)"; ctx.font = "italic 7px 'Latin Modern',serif"; ctx.textAlign = "center"; ctx.fillText("ħ", -21, 12.5);
+    c.fillStyle = "rgba(196,168,255,.85)"; c.font = "italic 7px 'Latin Modern',serif"; c.textAlign = "center"; c.fillText("ħ", -21, 12.5);
     // la mucca: corpo latte a macchie, testa con il casco
-    ctx.fillStyle = "#fbf7ef"; ctx.beginPath(); ctx.ellipse(0, -2, 15, 9, 0, 0, 6.283); ctx.fill();
-    ctx.fillStyle = "#7a4fd0"; ctx.beginPath(); ctx.ellipse(-5, -4, 5, 3.5, .3, 0, 6.283); ctx.fill();
-    ctx.fillStyle = "#db6a2c"; ctx.beginPath(); ctx.ellipse(6, 0, 4, 3, -.3, 0, 6.283); ctx.fill();
+    c.fillStyle = "#fbf7ef"; c.beginPath(); c.ellipse(0, -2, 15, 9, 0, 0, 6.283); c.fill();
+    c.fillStyle = "#7a4fd0"; c.beginPath(); c.ellipse(-5, -4, 5, 3.5, .3, 0, 6.283); c.fill();
+    c.fillStyle = "#db6a2c"; c.beginPath(); c.ellipse(6, 0, 4, 3, -.3, 0, 6.283); c.fill();
     // collare del casco: sul bordo inferiore della bolla, attorno al collo
-    ctx.fillStyle = "#cfd3e6"; ctx.strokeStyle = "#3a3346"; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.ellipse(0, -8, 7.4, 2.3, 0, 0, 6.283); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#8f86a8"; for (const bx of [-4.5, 0, 4.5]) { ctx.beginPath(); ctx.arc(bx, -8, .7, 0, 6.283); ctx.fill(); }
-    ctx.fillStyle = "#fbf7ef"; ctx.beginPath(); ctx.arc(0, -15, 7, 0, 6.283); ctx.fill();
-    ctx.fillStyle = "#f0b3bd"; ctx.beginPath(); ctx.ellipse(0, -11, 4, 2.6, 0, 0, 6.283); ctx.fill();
-    ctx.fillStyle = "#1d1726"; ctx.beginPath(); ctx.arc(-2.6, -17, 1.2, 0, 6.283); ctx.arc(2.6, -17, 1.2, 0, 6.283); ctx.fill();
-    ctx.strokeStyle = "#e9dcc0"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-4.5, -20); ctx.lineTo(-6.6, -23.6); ctx.moveTo(4.5, -20); ctx.lineTo(6.6, -23.6); ctx.stroke();
+    c.fillStyle = "#cfd3e6"; c.strokeStyle = "#3a3346"; c.lineWidth = 1;
+    c.beginPath(); c.ellipse(0, -8, 7.4, 2.3, 0, 0, 6.283); c.fill(); c.stroke();
+    c.fillStyle = "#8f86a8"; for (const bx of [-4.5, 0, 4.5]) { c.beginPath(); c.arc(bx, -8, .7, 0, 6.283); c.fill(); }
+    c.fillStyle = "#fbf7ef"; c.beginPath(); c.arc(0, -15, 7, 0, 6.283); c.fill();
+    c.fillStyle = "#f0b3bd"; c.beginPath(); c.ellipse(0, -11, 4, 2.6, 0, 0, 6.283); c.fill();
+    c.fillStyle = "#1d1726"; c.beginPath(); c.arc(-2.6, -17, 1.2, 0, 6.283); c.arc(2.6, -17, 1.2, 0, 6.283); c.fill();
+    c.strokeStyle = "#e9dcc0"; c.lineWidth = 1.8; c.beginPath(); c.moveTo(-4.5, -20); c.lineTo(-6.6, -23.6); c.moveTo(4.5, -20); c.lineTo(6.6, -23.6); c.stroke();
     // bolla del casco: poggia sul collare
-    ctx.strokeStyle = "rgba(220,232,255,.85)"; ctx.fillStyle = "rgba(188,212,255,.16)"; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(0, -16.5, 9.6, 0, 6.283); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, -16.5, 7.2, 3.6, 4.4); ctx.stroke();
-    ctx.restore();
+    c.strokeStyle = "rgba(220,232,255,.85)"; c.fillStyle = "rgba(188,212,255,.16)"; c.lineWidth = 1.4;
+    c.beginPath(); c.arc(0, -16.5, 9.6, 0, 6.283); c.fill(); c.stroke();
+    c.strokeStyle = "rgba(255,255,255,.7)"; c.lineWidth = 1.2; c.beginPath(); c.arc(0, -16.5, 7.2, 3.6, 4.4); c.stroke();
+    c.restore();
   }
+  // la stessa navicella su un'altra tela (scheda di Nightmare in MILKeX Mobile)
+  window.MX_DRAW_SHIP = (cv2, x, y, scale, t = performance.now(), score = 42) => { const g = cv2.getContext("2d"); g.save(); g.translate(x, y); g.scale(scale, scale); drawShip(t, g, 0, 0, score); g.restore(); };
   // striscia di comando sotto l'astronave (solo touch): si trascina qui il dito, l'astronave resta visibile sopra
   function drawPad(t) {
     const y0 = BY - 8;
@@ -332,7 +334,8 @@ html.mxplaying.mxmini{overflow:auto!important}
       const sp = .45 * dt;
       if (G.keys.ArrowLeft || G.keys.a) G.ship.x -= sp;
       if (G.keys.ArrowRight || G.keys.d) G.ship.x += sp;
-      if (G.ptr != null) { G.ship.x += Math.max(-sp, Math.min(sp, G.ptr - G.ship.x)); if (G.cool <= 0) shoot(); }
+      // col dito l'astronave lo segue subito anche negli scatti veloci (prima era limitata alla velocità della tastiera)
+      if (G.ptr != null) { const d = G.ptr - G.ship.x, fast = TOUCH ? 2.6 * dt : sp; G.ship.x += Math.max(-fast, Math.min(fast, d * Math.min(1, dt / 30))); if (G.cool <= 0) shoot(); }
       if (G.keys[" "]) shoot();
       G.ship.x = Math.max(30, Math.min(W - 30, G.ship.x)); G.cool -= dt;
       // alieni: avanti e indietro, e scendono quando toccano il bordo
@@ -538,6 +541,7 @@ html.mxplaying.mxmini{overflow:auto!important}
     void v.offsetWidth; v.classList.add("on");
     setTimeout(() => { swap(); setTimeout(() => { v.classList.add("out"); setTimeout(() => { v.remove(); busy = false; }, 260); }, 380); }, 160);
   };
+  window.MX_VEIL = swap => veil(swap);
   btn.onclick = () => {
     if (busy) { mini = false; return; }
     const open = box.hidden;
@@ -556,7 +560,9 @@ html.mxplaying.mxmini{overflow:auto!important}
     if ([" ", "ArrowLeft", "ArrowRight"].includes(e.key)) e.preventDefault();
   });
   addEventListener("keyup", e => { if (G) G.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
-  box.addEventListener("pointerdown", e => { if (e.target.closest(".mxover>div")) return; G.ptr = e.clientX - box.getBoundingClientRect().left; box.setPointerCapture(e.pointerId); });
-  box.addEventListener("pointermove", e => { if (G && G.ptr != null) G.ptr = e.clientX - box.getBoundingClientRect().left; });
+  // la posizione della finestra si misura al tocco, non a ogni movimento (su iPad misurarla di continuo rallentava)
+  let boxL = 0;
+  box.addEventListener("pointerdown", e => { if (e.target.closest(".mxover>div")) return; boxL = box.getBoundingClientRect().left; G.ptr = e.clientX - boxL; box.setPointerCapture(e.pointerId); });
+  box.addEventListener("pointermove", e => { if (!G || G.ptr == null) return; const ev = e.getCoalescedEvents ? e.getCoalescedEvents() : []; G.ptr = (ev.length ? ev[ev.length - 1].clientX : e.clientX) - boxL; }, { passive: true });
   box.addEventListener("pointerup", () => { if (G) G.ptr = null; });
 })();

@@ -42,6 +42,10 @@ html.mxflappy .gamebtn{display:none!important}
 .mxfl .flover button{margin-top:4px;border:0;border-radius:999px;padding:12px 30px;color:#fff;font:inherit;font-size:18px;cursor:pointer;
   background:linear-gradient(135deg,#7a4fd0,#e0703a);box-shadow:0 10px 26px -10px rgba(224,112,58,.75);transition:transform .15s}
 .mxfl .flover button:hover{transform:translateY(-1px)}
+.mxfl .flover .gq{display:inline-flex;align-items:center;gap:4px;margin:0 0 14px;padding:4px;border-radius:999px;border:1px solid var(--q-line);font:500 11px "Geist Mono",ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--q-mut)}
+.mxfl .flover .gq span{padding:0 8px}
+.mxfl .flover .gq button{margin:0;padding:6px 14px;font:500 12px "Geist",system-ui,sans-serif;letter-spacing:0;text-transform:none;background:none;box-shadow:none;color:var(--q-mut)}
+.mxfl .flover .gq button.on{background:linear-gradient(135deg,#7a4fd0,#e0703a);color:#fff}
 @media (max-width:699px){.mxfl .flover>div{padding:22px 18px 20px}.mxfl .flover h2{font-size:36px}.mxfl .flover p{font-size:14px}
   .mxfl .flhud{padding:10px 10px 8px}.mxfl .pill{padding:5px 10px;font-size:9.5px;gap:6px}.mxfl .pill b{font-size:18px}.mxfl .tun i{width:50px}}`;
   document.head.append(css);
@@ -52,11 +56,17 @@ html.mxflappy .gamebtn{display:none!important}
     '<div class="flover" id="flO"></div>';
   document.body.append(box);
   const cv = box.querySelector("canvas"), c = cv.getContext("2d"), over = box.querySelector("#flO");
+  const TUN = { el: box.querySelector("#flT"), bar: box.querySelector("#flT i b"), on: false, w: -1 };
   const LOW = matchMedia("(pointer:coarse)").matches || innerWidth < 700;
+  // grafica: "qualità" (piena risoluzione, tutti gli effetti) o "fluida" (meno pixel ed effetti, più immagini al secondo)
+  const RC = document.documentElement.classList;
+  let LITE = (() => { try { const v = localStorage.getItem("milkex.flappy.lite"); if (v != null) return v === "1"; } catch { } return RC.contains("bglite") || RC.contains("bgstill") || RC.contains("noanim"); })();
+  const setLite = v => { LITE = v; try { localStorage.setItem("milkex.flappy.lite", v ? "1" : "0"); } catch { } size(); if (G) G.dots = makeDots(); };
+  const makeDots = () => Array.from({ length: LITE ? 26 : LOW ? 70 : 140 }, () => ({ x: Math.random(), y: Math.random(), z: .2 + Math.random() * .8, ph: Math.random() * 6.28 }));
   const bg = document.createElement("canvas"), bgc = bg.getContext("2d");   // parte fissa dello sfondo, disegnata una volta
   let W = 0, H = 0, D = 1, CS = 1.4, bgKey = "";
   // nitidezza piena: tutta la risoluzione dello schermo (fino a 3×)
-  const size = () => { D = Math.min(LOW ? 2.5 : 3, devicePixelRatio || 1); W = box.clientWidth || innerWidth; H = box.clientHeight || innerHeight; cv.width = Math.round(W * D); cv.height = Math.round(H * D); CS = H < 560 ? 1.1 : H < 760 ? 1.3 : 1.5; bgKey = ""; };
+  const size = () => { D = Math.min(LITE ? 1.25 : LOW ? 2.5 : 3, devicePixelRatio || 1); W = box.clientWidth || innerWidth; H = box.clientHeight || innerHeight; cv.width = Math.round(W * D); cv.height = Math.round(H * D); CS = H < 560 ? 1.1 : H < 760 ? 1.3 : 1.5; bgKey = ""; };
   addEventListener("resize", () => { if (!box.hidden) size(); });
   const rec = () => { try { return +localStorage.getItem("milkex.flappy") || 0; } catch { return 0; } };
   const dark = () => document.documentElement.dataset.theme === "dark";
@@ -71,7 +81,7 @@ html.mxflappy .gamebtn{display:none!important}
   function newGame() {
     G = { y: H * .45, vy: 0, x: Math.max(96, W * .28), walls: [], aliens: [], psi: [], score: 0, last: 0, over: false, started: false,
       tunnel: 0, fogK: 0, boost: null, tilt: 0, air: -.5, boom: [], nextWall: 0, nextAlien: 0, nextPsi: 0, deadT: 0, flapT: -1e9, scroll: 0, trail: [],
-      dots: Array.from({ length: LOW ? 70 : 140 }, () => ({ x: Math.random(), y: Math.random(), z: .2 + Math.random() * .8, ph: Math.random() * 6.28 })) };
+      dots: makeDots() };
     hud();
   }
   const speed = () => Math.min(.34, .17 + G.score * .006) * (W < 700 ? .85 : 1);
@@ -124,7 +134,7 @@ html.mxflappy .gamebtn{display:none!important}
     c.fillStyle = hg; c.fillRect(0, hor - 30, W, 60);
     // funzione d'onda di fondo, che oscilla piano
     c.lineWidth = 1.5;
-    for (let k = 0; k < 2; k++) {
+    for (let k = 0; k < (LITE ? 0 : 2); k++) {
       c.strokeStyle = pal.grid + (k ? .10 : .16) + ")"; c.beginPath();
       for (let x = 0; x <= W; x += 6) { const y = H * (.42 + k * .1) + Math.sin(x * .012 + t * .0012 * (k ? -1 : 1) + sc * .002) * 26 * Math.exp(-((x - W * .55) ** 2) / (W * W * .12)); x ? c.lineTo(x, y) : c.moveTo(x, y); }
       c.stroke();
@@ -141,16 +151,20 @@ html.mxflappy .gamebtn{display:none!important}
     if (box.hidden) return;
     raf = requestAnimationFrame(frame);
     const dt = Math.min(34, t - (G.last || t)); G.last = t;
-    c.setTransform(D, 0, 0, D, 0, 0); c.imageSmoothingQuality = "high";
+    c.setTransform(D, 0, 0, D, 0, 0); c.imageSmoothingQuality = LITE ? "low" : "high";
     paintBg();
     const v = speed();
     if (G.started && !G.over) G.scroll += v * dt;
     drawField(t);
     if (G.started && !G.over) {
       const k = Math.sqrt(H / 700);
-      if (G.boost != null) { G.vy += (G.boost - G.vy) * Math.min(1, dt / 38); if (t - G.flapT > 110) G.boost = null; }
-      else G.vy = Math.min(.62 * k, G.vy + .00145 * k * dt);   // gravità, con una velocità massima di caduta
-      G.y += G.vy * dt;
+      // passi fissi da 4 ms: la traiettoria non dipende da quanti fotogrammi riesce a disegnare il dispositivo
+      for (let left = dt; left > 0; left -= 4) {
+        const h = Math.min(4, left);
+        if (G.boost != null) { G.vy += (G.boost - G.vy) * Math.min(1, h / 38); if (t - G.flapT > 110) G.boost = null; }
+        else G.vy = Math.min(.62 * k, G.vy + .00145 * k * h);   // gravità, con una velocità massima di caduta
+        G.y += G.vy * h;
+      }
       if (G.y < 50) { G.y = 50; G.vy = Math.max(0, G.vy); }
       if (G.scroll >= G.nextWall) { addWall(t); G.nextWall = G.scroll + Math.max(270, Math.min(440, W * .42)); }   // a distanza, non a tempo
       for (const w of G.walls) w.x -= v * dt;
@@ -197,8 +211,10 @@ html.mxflappy .gamebtn{display:none!important}
       if (e.n) { c.fillStyle = P().text; c.font = "italic 17px 'Latin Modern',serif"; c.textAlign = "center"; c.fillText(e.n, e.x, e.y - 30 - u * 26); }
       c.restore(); return true;
     });
-    const tun = box.querySelector("#flT"), left = Math.max(0, G.tunnel - t);
-    tun.classList.toggle("on", left > 0 && !G.over); tun.querySelector("i b").style.width = Math.min(100, left / 65) + "%";
+    // barra del tunnel: si tocca il DOM solo quando cambia davvero
+    const left = Math.max(0, G.tunnel - t), on = left > 0 && !G.over, wd = on ? Math.round(Math.min(100, left / 65)) : 0;
+    if (on !== TUN.on) { TUN.el.classList.toggle("on", on); TUN.on = on; }
+    if (wd !== TUN.w) { TUN.bar.style.width = wd + "%"; TUN.w = wd; }
   }
 
   // barriera di potenziale: campo di energia traslucido con onde stazionarie e bordi luminosi
@@ -274,7 +290,7 @@ html.mxflappy .gamebtn{display:none!important}
     }
   }
   function drawTrail(t) {
-    if (G.trail.length < 2 || G.over) return;
+    if (LITE || G.trail.length < 2 || G.over) return;
     for (let i = 1; i < G.trail.length; i++) {
       const [x0, y0] = G.trail[i - 1], [x1, y1, tt] = G.trail[i], u = 1 - (t - tt) / 380;
       c.strokeStyle = G.tunnel > t ? `rgba(255,214,140,${u * .35})` : `rgba(177,140,255,${u * .2})`; c.lineWidth = 6 * u * CS / 1.4; c.lineCap = "round";
@@ -326,8 +342,12 @@ html.mxflappy .gamebtn{display:none!important}
     over.innerHTML = quick ? "" : `<div><div class="kick">MILKeX · minigioco</div><h2>Quantum <em>Mimì</em></h2><div class="sub">attraverso le barriere di potenziale</div>
       <p>Tocca lo schermo (o premi Spazio) e Mimì sale. Passa nei varchi delle barriere ed evita gli alieni dei concetti che fanno paura.</p>
       <div class="leg"><i>ψ</i><span>Prendila: per qualche secondo Mimì attraversa le barriere per effetto tunnel, e ogni barriera attraversata vale doppio.</span></div>
+      <div class="gq"><span>Grafica</span><button type="button" data-q="0" class="${LITE ? "" : "on"}">Qualità</button><button type="button" data-q="1" class="${LITE ? "on" : ""}">Fluida</button></div>
       <button id="flGo">Inizia</button></div>`;
-    if (!quick) over.querySelector("#flGo").onclick = e => { e.stopPropagation(); over.innerHTML = ""; flap(); };
+    if (!quick) {
+      over.querySelector("#flGo").onclick = e => { e.stopPropagation(); over.innerHTML = ""; flap(); };
+      over.querySelectorAll(".gq button").forEach(b => b.onclick = e => { e.stopPropagation(); setLite(b.dataset.q === "1"); over.querySelectorAll(".gq button").forEach(x => x.classList.toggle("on", x === b)); });
+    }
   }
   const isPanel = e => e.target.closest(".flover>div, .mxhome");
   box.addEventListener("pointerdown", e => { if (isPanel(e)) return; e.preventDefault(); if (G && G.over) { if (performance.now() - G.deadT > 900 && !over.innerHTML) startScreen(true); return; } flap(); });
@@ -337,16 +357,19 @@ html.mxflappy .gamebtn{display:none!important}
     if (e.key === "Escape") return close();
     if (e.key === " " || e.key === "ArrowUp") { e.preventDefault(); if (!G.over) flap(); else if (over.querySelector("#flAgain")) startScreen(true); }
   });
+  const withVeil = fn => (window.MX_VEIL && !RC.contains("noanim") ? window.MX_VEIL(fn) : fn());
   function close() {
     if (box.hidden) return;
-    cancelAnimationFrame(raf); box.hidden = true; box.classList.remove("mini");
-    document.documentElement.classList.remove("mxplaying", "mxmini", "mxflappy"); document.documentElement.style.overflow = "";
+    withVeil(() => {
+      cancelAnimationFrame(raf); box.hidden = true; box.classList.remove("mini");
+      document.documentElement.classList.remove("mxplaying", "mxmini", "mxflappy"); document.documentElement.style.overflow = "";
+    });
   }
   window.MX_FLAPPY_CLOSE = close;
-  window.MX_FLAPPY_OPEN = (mini) => {
+  window.MX_FLAPPY_OPEN = (mini) => withVeil(() => {
     box.classList.toggle("mini", !!mini); document.documentElement.classList.add("mxplaying", "mxflappy"); document.documentElement.classList.toggle("mxmini", !!mini);
     if (!mini) document.documentElement.style.overflow = "hidden";
     box.querySelector(".mxhome span").textContent = mini ? "Esci" : "Home";
     box.hidden = false; size(); startScreen(false); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
-  };
+  });
 })();
