@@ -214,6 +214,7 @@ body{background:#17121f}
 
 /* ===== MILKeX Mobile nel design "Latte": notte Milky Way, schede di latte scuro, titoli nel serif di LaTeX ===== */
 @font-face{font-family:"Latin Modern";src:url("vendor/katex/fonts/KaTeX_Main-Regular.woff2") format("woff2"),url("../vendor/katex/fonts/KaTeX_Main-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Latin Modern";src:url("vendor/katex/fonts/KaTeX_Main-Italic.woff2") format("woff2"),url("../vendor/katex/fonts/KaTeX_Main-Italic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
 @font-face{font-family:"Geist Mono";src:url("vendor/fonts/GeistMono-wght.ttf") format("truetype"),url("../vendor/fonts/GeistMono-wght.ttf") format("truetype");font-weight:100 900;font-display:swap}
 :root{--glass:#1a1529;--glass2:#221b35;--line:rgba(239,234,248,.09);--ink:#efeaf8;--mut:#9a90b2;--peach:#f2914f;--orange:#f2914f;--violet:#a184ec}
 html,body{background:#100c1b!important}
@@ -478,3 +479,4 @@ body:has(.s-conv) #mxhelp{display:none!important}
   white-space:pre-wrap;overflow-wrap:break-word;word-wrap:break-word;color:transparent;pointer-events:none}
 .edhl mark{color:transparent;background:rgba(255,196,0,.32);border-radius:2px}
 .edhl mark.cur{background:rgba(240,110,30,.6);box-shadow:0 0 0 1px #f0884a}
+:root[data-theme="light"] .msg.mine .bub{background:#db6a2c;border-color:transparent;color:#fff}

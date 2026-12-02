@@ -1124,7 +1124,7 @@ function simsButton() {
 function gamesScreen() {
   const card = (cls, title, sub, text, onclick, art, cows) => h("button", { class: "gcard " + cls, onclick }, svgEl(art, cows), h("div", { class: "gtx" }, h("small", {}, sub), h("b", {}, title), h("p", {}, typeof text === "function" ? text() : text)));
   const dark = () => document.documentElement.dataset.theme === "dark";
-  return h("div", { class: "screen" },
+  return h("div", { class: "screen s-games" },
     h("div", { class: "bar" }, h("button", { class: "round", "aria-label": "Indietro", onclick: () => history.back() }, backIcon()), h("h1", {}, "Giochi", h("small", {}, "per le pause dallo studio"))),
     h("div", { class: "scroll" }, h("div", { class: "wrapc gwrap" },
       card("glab", "Mimì e Mumù nel mondo della fisica", "laboratorio",
@@ -1253,4 +1253,18 @@ if (window.visualViewport) {
     { el: '.s-view [aria-label="Scarica"]', t: "Scarica", d: "Salva il PDF sul dispositivo, anche per leggerlo offline." },
     { el: ".s-view .dock", t: "Indice, Modifica, Compila", d: "Indice salta a un capitolo. Modifica apre i file LaTeX. Compila crea il PDF nuovo su GitHub, in un paio di minuti." },
   ], { when: on("s-view"), intro: "Il visualizzatore del PDF." });
+  MXTour.define("m-games", "Giochi", [
+    { t: "Giochi", d: "Due giochi per le pause dallo studio." },
+    { el: ".s-games .glab", t: "Mimì e Mumù nel mondo della fisica", d: "Il laboratorio della mucca: col tema chiaro c'è Mimì nel mondo quantistico, col tema scuro Mumù nello spazio. Prendi la mucca e lanciala." },
+    { el: ".s-games .gnight", t: "Nightmare before the exam", d: "La notte prima dell'esame i concetti che fanno paura attaccano: difendi la mucca, raccogli gli aiuti ed entra in classifica." },
+  ], { when: on("s-games"), intro: "La sezione dei giochi di MILKeX Mobile." });
+  MXTour.define("m-lab", "Laboratorio", [
+    { t: "Il laboratorio della mucca", d: "Prendi la mucca con un dito e lanciala. Gli strumenti sono in basso a destra." },
+    { el: '.screen.lab [aria-label="Tema chiaro o scuro"]', t: "Cambia mondo", d: "Col tema chiaro c'è Mimì nel mondo quantistico, col tema scuro Mumù nello spazio, con la gravità delle galassie." },
+  ], { when: on("lab"), intro: "Tocca la voce qui sotto per la guida completa del gioco." });
+  MXTour.define("m-chat", "Messaggi", [
+    { t: "Messaggi", d: "Le stesse conversazioni di MILKeX sul computer: scrivi agli altri utenti." },
+    { el: '.s-chat [aria-label="Nuova conversazione"]', t: "Nuova conversazione", d: "Scegli con chi parlare, o «Tutti», e scrivi il primo messaggio." },
+    { el: '.s-chat [aria-label="Invia un feedback"]', t: "Feedback", d: "Segnala un problema o proponi un'idea: arriva allo sviluppatore." },
+  ], { when: on("s-chat"), intro: "Le conversazioni tra gli utenti di MILKeX." });
 })();

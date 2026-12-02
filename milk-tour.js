@@ -122,7 +122,9 @@ html.noanim #mxtour-hole,html.noanim #mxtour-card{transition:none}`;
   function closeGuide() { ["mxguide", "mxguide-back"].forEach(id => { const n = document.getElementById(id); if (n) n.remove(); }); }
   function guide() {
     closeGuide(); stop();
-    const key = ORDER.filter(k => PAGES[k].when()).pop(); const pg = PAGES[key];
+    // schermata senza una guida sua: si mostra comunque il pannello (con la guida dei giochi, se c'è) invece di non fare nulla
+    const key = ORDER.filter(k => { try { return PAGES[k].when(); } catch (e) { return false; } }).pop();
+    const pg = PAGES[key] || { title: document.title.replace(/^MILKeX\s*[—-]\s*/, "") || "MILKeX", steps: [], intro: "In questa schermata non ci sono comandi da spiegare." };
     const back = el("div"); back.id = "mxguide-back"; back.onclick = closeGuide;
     const g = el("div"); g.id = "mxguide"; g.setAttribute("role", "dialog"); g.setAttribute("aria-label", "Guida");
     g.append(el("h3", "", "Guida · " + pg.title), el("p", "sub", pg.intro || "Tutto quello che trovi in questa schermata. Tocca una voce per vederla nel tour."));
@@ -143,11 +145,11 @@ html.noanim #mxtour-hole,html.noanim #mxtour-card{transition:none}`;
     const row = el("div", "mxt-row");
     const c = el("button", "mxt-b", "Chiudi"); c.onclick = closeGuide;
     const go = el("button", "mxt-b pri", "Avvia il tour guidato"); go.onclick = () => start(key, 0);
-    row.append(el("span", "sp"), c, go);
+    row.append(el("span", "sp"), c); if (pg.steps.length) row.append(go);
     g.append(lst, row);
     document.body.append(back, g);
     addEventListener("keydown", function esc(e) { if (e.key === "Escape") { closeGuide(); removeEventListener("keydown", esc); } });
-    go.focus();
+    (pg.steps.length ? go : c).focus();
   }
 
   function button() {

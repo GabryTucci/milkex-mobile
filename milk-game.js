@@ -343,6 +343,13 @@ html.mxplaying.mxmini{overflow:auto!important}
     const ol = over.querySelector("#gTop"); if (!ol) return;
     ol.innerHTML = j.top.length ? j.top.map(x => `<li class="${x.login.toLowerCase() === j.me.toLowerCase() ? "me" : ""}">${x.login} — ${x.score}</li>`).join("") : "<li>sei il primo!</li>";
   }
+  // l'esame è sempre fra poco: mezz'ora da adesso, arrotondata per eccesso al quarto d'ora (18:02 → 18:45)
+  let EXAM = null;
+  function examTime(fresh) {
+    if (!EXAM || fresh) { const d = new Date(Date.now() + 30 * 60000); const m = Math.ceil(d.getMinutes() / 15) * 15; d.setMinutes(m, 0, 0);
+      EXAM = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+    return EXAM;
+  }
   async function gameOver() {
     G.over = true;
     const best = rec(), isRec = G.score > best;
@@ -352,7 +359,7 @@ html.mxplaying.mxmini{overflow:auto!important}
     over.innerHTML = `<div class="mxintro">
       <i class="ghost" style="left:6%;top:14%;font-size:30px">∮</i><i class="ghost" style="right:8%;top:10%;font-size:26px;animation-delay:-2s">∇×B</i>
       <i class="ghost" style="left:9%;bottom:16%;font-size:24px;animation-delay:-4s">∂ψ/∂t</i><i class="ghost" style="right:9%;bottom:20%;font-size:28px;animation-delay:-1s">det J</i>
-      <div class="clock"><b>${hh}</b> <span>· esame alle 9:00</span></div>
+      <div class="clock"><b>${hh}</b> <span>· esame alle ${examTime()}</span></div>
       <h2 class="goth">${isRec ? "Nuovo record" : "Bocciato"}</h2>${DRIP}
       <div class="sub">${isRec ? "l'esame forse si passa" : "ci rivediamo al prossimo appello (con l'orale obbligatorio)"}</div>
       <p><b style="font-family:'Latin Modern',serif;font-size:30px;color:#f2914f;font-weight:400">${G.score}</b> punti · ondata ${G.wave}<br>record personale ${Math.max(best, G.score)}</p>
@@ -375,7 +382,7 @@ html.mxplaying.mxmini{overflow:auto!important}
     over.innerHTML = `<div class="mxintro">
       <i class="ghost" style="left:6%;top:14%;font-size:30px">∮</i><i class="ghost" style="right:8%;top:10%;font-size:26px;animation-delay:-2s">∇×B</i>
       <i class="ghost" style="left:10%;bottom:18%;font-size:24px;animation-delay:-4s">∂ψ/∂t</i><i class="ghost" style="right:9%;bottom:22%;font-size:28px;animation-delay:-1s">det J</i>
-      <div class="clock"><b id="gClock">--:--</b> <span>· esame alle 9:00</span></div>
+      <div class="clock"><b id="gClock">--:--</b> <span>· esame alle ${examTime(true)}</span></div>
       <h2 class="goth">Nightmare</h2>${DRIP}
       <div class="sub">before the exam</div>
       <p>La notte prima dell'esame i concetti che fanno paura prendono vita e attaccano.<br>Più vai avanti, più sono veloci, e dalla terza ondata lanciano gaussiane.<br>

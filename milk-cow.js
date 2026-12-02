@@ -843,7 +843,7 @@ html[data-cowgrab]{cursor:grab}
   });
   darkBox.addEventListener("click", e => { if (e.target === darkBox || e.target.closest(".hx")) darkBox.hidden = true; });
   // guida dei giochi del tema attuale: la apre il pulsante «?» comune
-  window.MX_GAME_HELP = () => (document.documentElement.dataset.theme === "dark" ? qDark : tHelp).click();
+  window.MX_GAME_HELP = () => { helpBox.hidden = darkBox.hidden = true; (document.documentElement.dataset.theme === "dark" ? qDark : tHelp).click(); };
   if (BOX.state === "closing") BOX.state = "boxed";
   paintTools();
   requestAnimationFrame(frame);

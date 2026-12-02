@@ -16,7 +16,11 @@
     ":root[data-theme='light'] .mxscrub .th{background:rgba(255,252,246,.95);border-color:rgba(29,23,38,.18)}" +
     ":root[data-theme='light'] .mxscrub .th::before{border-color:rgba(29,23,38,.55)}" +
     ":root[data-theme='light'] .mxscrub.drag .th{background:#db6a2c}:root[data-theme='light'] .mxscrub.drag .th::before{border-color:#fff}" +
-    "@media (pointer:fine){.mxscrub .th{width:16px;height:40px;right:4px}}";
+    "@media (pointer:fine){.mxscrub .th{width:14px;height:40px;right:3px}.mxscrub.has{opacity:.55}.mxscrub.has:hover,.mxscrub.on{opacity:1}}" +
+    /* la barra di sistema sparisce: al suo posto c'è solo questa (una sola, allineata) */
+    ".mxscrub-sc{scrollbar-width:none}.mxscrub-sc::-webkit-scrollbar{display:none}" +
+    ".mxscrub::after{content:'';position:absolute;top:0;bottom:0;right:13px;width:2px;border-radius:1px;background:rgba(128,120,150,.28);z-index:-1}" +
+    "@media (pointer:fine){.mxscrub{pointer-events:auto}.mxscrub::after{right:9px}}";
   function style() { if (document.getElementById("mxscrub-css")) return; var s = document.createElement("style"); s.id = "mxscrub-css"; s.textContent = CSS; document.head.appendChild(s); }
 
   window.MXScrub = function (sc, opts) {
@@ -28,6 +32,7 @@
     var bb = document.createElement("div"); bb.className = "bb";
     bar.append(th, bb); host.appendChild(bar);
     var hideT = 0, drag = null;
+    sc.classList.add("mxscrub-sc");
     function geo() {   // la barra copre in altezza la zona visibile dello scroller
       bar.style.top = sc.offsetTop + 8 + "px"; bar.style.height = Math.max(0, sc.clientHeight - 16) + "px";
     }
@@ -38,8 +43,21 @@
       th.style.top = y + "px"; bb.style.top = y + th.offsetHeight / 2 - 13 + "px";
       if (opts.page) { var p = opts.page(); if (p) bb.textContent = p[0] + " / " + p[1]; }
     }
+    // su computer la maniglia resta visibile (sostituisce la barra di sistema); col dito compare quando si scorre
+    var fine = matchMedia("(pointer:fine)").matches;
+    function avail() { var ok = sc.scrollHeight - sc.clientHeight > 4; bar.classList.toggle("has", ok && fine); if (ok) place(); return ok; }
+    if (window.ResizeObserver) new ResizeObserver(avail).observe(sc);
+    setInterval(function () { if (sc.isConnected) avail(); }, 1500);
+    // clic sulla traccia: salta lì
+    bar.addEventListener("pointerdown", function (e) {
+      if (e.target !== bar) return;
+      var r = bar.getBoundingClientRect(), h = bar.clientHeight - th.offsetHeight;
+      var y = Math.max(0, Math.min(h, e.clientY - r.top - th.offsetHeight / 2));
+      sc.scrollTop = h > 0 ? y / h * (sc.scrollHeight - sc.clientHeight) : 0;
+    });
     function show() {
-      if (sc.scrollHeight - sc.clientHeight < sc.clientHeight * 2) return;   // documento corto: non serve
+      if (!avail()) return;
+      if (!fine && sc.scrollHeight - sc.clientHeight < sc.clientHeight * 2) return;   // documento corto: col dito non serve
       place(); bar.classList.add("on"); clearTimeout(hideT);
       hideT = setTimeout(function () { if (!drag) bar.classList.remove("on"); }, 1400);
     }
