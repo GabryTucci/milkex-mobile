@@ -1172,7 +1172,7 @@ function gamesScreen() {
         () => go(labScreen), labArt(), true),
       card("gnight", "Nightmare before the exam", "minigioco", "La notte prima dell'esame i concetti che fanno paura attaccano. Difendi la mucca, raccogli gli aiuti, entra in classifica.",
         () => window.MX_GAME_OPEN && window.MX_GAME_OPEN(), nightArt()),
-      dark() ? null : card("gflap", "Flappy Mimì", "minigioco · tema chiaro", "Mimì vola tra le barriere di potenziale: prendi la ψ e le attraversa per effetto tunnel. Attenta agli alieni.",
+      card("gflap", "Quantum Mimì", "minigioco", "Mimì vola nel campo quantistico tra le barriere di potenziale: prendi la ψ e le attraversa per effetto tunnel. Attenta agli alieni.",
         () => window.MX_FLAPPY && window.MX_FLAPPY(), flapArt(), "mimi"))));
 }
 
@@ -1220,16 +1220,19 @@ function labArt() {
     <path d="M0 120L120 0" stroke="#db6a2c" stroke-width="1.5" stroke-dasharray="3 4"/>
   </svg>`;
 }
-function flapArt() {   // Flappy Mimì: carta millimetrata, due barriere di potenziale e la ψ
-  const wall = (x, top, bot) => `<rect x="${x}" y="-2" width="20" height="${top + 2}" fill="#9a74e6" stroke="#2a2236" stroke-width="1"/><rect x="${x - 3}" y="${top - 6}" width="26" height="6" fill="#db6a2c" stroke="#2a2236" stroke-width="1"/>
-    <rect x="${x}" y="${bot}" width="20" height="${122 - bot}" fill="#9a74e6" stroke="#2a2236" stroke-width="1"/><rect x="${x - 3}" y="${bot}" width="26" height="6" fill="#db6a2c" stroke="#2a2236" stroke-width="1"/>`;
+function flapArt() {   // Quantum Mimì: campo quantistico, barriere di energia e la ψ
+  const wall = (x, top, bot) => `<rect x="${x}" y="-4" width="18" height="${top + 4}" rx="3" fill="url(#qw)" stroke="#d9c6ff" stroke-opacity=".6"/><rect x="${x - 3}" y="${top - 2}" width="24" height="4" rx="2" fill="#ff9a5c"/>
+    <rect x="${x}" y="${bot}" width="18" height="${124 - bot}" rx="3" fill="url(#qw)" stroke="#d9c6ff" stroke-opacity=".6"/><rect x="${x - 3}" y="${bot - 2}" width="24" height="4" rx="2" fill="#ff9a5c"/>`;
   return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
-    <defs><pattern id="fq" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="rgba(29,23,38,.09)"/></pattern>
-      <radialGradient id="fpsi"><stop offset="0" stop-color="#ffeca0"/><stop offset=".6" stop-color="#f0884a" stop-opacity=".5"/><stop offset="1" stop-color="#7a4fd0" stop-opacity="0"/></radialGradient></defs>
-    <rect width="120" height="120" fill="#f6f1e8"/><rect width="120" height="120" fill="url(#fq)"/>
-    ${wall(62, 34, 82)}${wall(98, 52, 100)}
-    <circle cx="84" cy="22" r="13" fill="url(#fpsi)"/><circle cx="84" cy="22" r="8" fill="#fffcf6" stroke="#7a4fd0" stroke-width="1.4"/>
-    <text x="84" y="26.5" text-anchor="middle" font-family="Latin Modern,Georgia,serif" font-style="italic" font-size="12" fill="#7a4fd0">ψ</text>
+    <defs><radialGradient id="qbg" cx=".65" cy=".3" r=".9"><stop offset="0" stop-color="#2a1858"/><stop offset="1" stop-color="#07050f"/></radialGradient>
+      <linearGradient id="qw" x1="0" x2="1"><stop offset="0" stop-color="#7a4fd0" stop-opacity=".75"/><stop offset=".5" stop-color="#7a4fd0" stop-opacity=".3"/><stop offset="1" stop-color="#7a4fd0" stop-opacity=".75"/></linearGradient>
+      <radialGradient id="qpsi"><stop offset="0" stop-color="#fff0be"/><stop offset=".45" stop-color="#ff9a5c" stop-opacity=".5"/><stop offset="1" stop-color="#7a4fd0" stop-opacity="0"/></radialGradient></defs>
+    <rect width="120" height="120" fill="url(#qbg)"/>
+    <g stroke="#b18cff" stroke-opacity=".22">${[78, 86, 96, 108].map(y => `<path d="M0 ${y}H120"/>`).join("")}${[-60, -30, 0, 30, 60].map(d => `<path d="M${60 + d * .15} 72L${60 + d * 1.6} 120"/>`).join("")}</g>
+    <path d="M0 60C20 48 40 72 60 60S100 48 120 60" fill="none" stroke="#b18cff" stroke-opacity=".3"/>
+    ${wall(64, 36, 84)}${wall(100, 54, 102)}
+    <circle cx="84" cy="22" r="14" fill="url(#qpsi)"/><ellipse cx="84" cy="22" rx="12" ry="4" fill="none" stroke="#b18cff" transform="rotate(-25 84 22)"/>
+    <circle cx="84" cy="22" r="7" fill="#fffaf0" stroke="#7a4fd0"/><text x="84" y="25.5" text-anchor="middle" font-family="Latin Modern,Georgia,serif" font-style="italic" font-size="10" fill="#6a3fd0">ψ</text>
   </svg>`;
 }
 function nightArt() {

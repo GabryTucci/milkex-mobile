@@ -44,6 +44,10 @@ html.mxplaying #offline{display:none!important}
 #mxchoose button b.gth{font-family:"UnifrakturMaguntia","Old English Text MT",serif;color:#9e1328}
 #mxchoose button span{font-style:italic;font-size:14px;color:#6a6276}
 #mxchoose button.no{text-align:center;border:0;background:none;color:#6a6276;font-size:15px}
+:root[data-theme="dark"] #mxchoose .mxc{background:#1a1529;border-color:rgba(196,168,255,.22);color:#efeaf8}
+:root[data-theme="dark"] #mxchoose button{background:#221b35;border-color:rgba(196,168,255,.18)}
+:root[data-theme="dark"] #mxchoose button span,:root[data-theme="dark"] #mxchoose button.no{color:#b5aacb}:root[data-theme="dark"] #mxchoose button.no{background:none}
+:root[data-theme="dark"] #mxchoose .k{color:#c4a8ff}:root[data-theme="dark"] #mxchoose button b.gth{color:#ff6f7a}
 /* nell'attesa della compilazione: finestra più piccola sopra la pagina, così si vede che MILKeX sta ancora lavorando */
 .mxgame.mini{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1000px,72vw);height:min(700px,76vh);border-radius:20px;overflow:hidden;
   border:1px solid rgba(239,234,248,.18);box-shadow:0 30px 90px rgba(0,0,0,.55),0 0 0 100vmax rgba(11,8,20,.28)}
@@ -151,7 +155,7 @@ html.mxplaying.mxmini{overflow:auto!important}
     ["Doppia fenditura", "#a184ec", (c, k) => { c.fillRect(-16, -16, 4, 10); c.fillRect(-16, -2, 4, 4); c.fillRect(-16, 6, 4, 10);
       for (let y = -15; y <= 15; y += 2) { const I = Math.cos(y * .55 + Math.sin(k) * .3) ** 2 * Math.exp(-y * y / 260); c.globalAlpha = .25 + .75 * I; c.fillRect(2, y, 6 + 10 * I, 1.6); } c.globalAlpha = 1; }],
     ["Navier-Stokes", "#f2914f", (c, k) => { c.beginPath(); c.moveTo(0, -18); c.bezierCurveTo(10, -6, 16, 2, 14, 8); c.bezierCurveTo(12, 16, -12, 16, -14, 8); c.bezierCurveTo(-16, 2, -10, -6, 0, -18); c.fill(); c.globalAlpha = .5; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(-5 + Math.sin(k) * 2, 2, 3, 5, .4, 0, 6.283); c.fill(); c.globalAlpha = 1; }]];
-  // gli stessi alieni, disegnabili su un'altra tela (Flappy Mimì): occhi che guardano verso lookX
+  // gli stessi alieni, disegnabili su un'altra tela (Quantum Mimì): occhi che guardano verso lookX
   window.MX_ALIEN = (c, x, y, i, t, lookX, sc = 1.35) => {
     const [name, col, draw] = SCARY[i % SCARY.length], k = t * .003 + i;
     c.save(); c.translate(x, y + Math.sin(k) * 1.5); c.scale(sc, sc);
@@ -425,19 +429,19 @@ html.mxplaying.mxmini{overflow:auto!important}
   if (window.MX_PLAYGROUND) setInterval(() => { btn.style.display = box.hidden ? "none" : ""; }, 400);
   let mini = false;   // aperto da "Gioca nell'attesa": finestra ridotta
   const openNight = () => { if (box.hidden) { mini = !window.MX_PLAYGROUND; btn.click(); } };
-  // Flappy Mimì (tema chiaro): si carica la prima volta che serve, insieme al disegno di Mimì se la pagina non ce l'ha
+  // Quantum Mimì: si carica la prima volta che serve, insieme al disegno di Mimì se la pagina non ce l'ha
   const load = src => new Promise((ok, ko) => { const s = document.createElement("script"); s.src = BASE + src; s.onload = ok; s.onerror = ko; document.body.append(s); });
   window.MX_FLAPPY = async () => {
     if (!window.MX_COW) { window.MX_COW_LIB = 1; await load("milk-cow.js").catch(() => { }); }
     if (!window.MX_FLAPPY_OPEN) await load("milk-flappy.js");
     window.MX_FLAPPY_OPEN(!window.MX_PLAYGROUND);
   };
-  // nell'attesa, col tema chiaro, si sceglie il gioco
+  // nell'attesa si sceglie il gioco
   function chooser() {
     document.getElementById("mxchoose")?.remove();
     const d = document.createElement("div"); d.id = "mxchoose";
     d.innerHTML = `<div class="mxc"><div class="k">Gioca nell'attesa</div><h3>Quale gioco?</h3>
-      <button data-g="f"><b>Flappy <em>Mimì</em></b><span>Mimì vola tra le barriere di potenziale e le attraversa per effetto tunnel</span></button>
+      <button data-g="f"><b>Quantum <em>Mimì</em></b><span>Mimì vola nel campo quantistico e attraversa le barriere di potenziale per effetto tunnel</span></button>
       <button data-g="n"><b class="gth">Nightmare</b><span>before the exam: difendi la mucca dai concetti che fanno paura</span></button>
       <button data-g="x" class="no">Annulla</button></div>`;
     d.onclick = e => { const b = e.target.closest("button"); if (!b && e.target !== d) return; d.remove(); if (!b) return;
@@ -445,7 +449,7 @@ html.mxplaying.mxmini{overflow:auto!important}
     document.body.append(d);
   }
   window.MX_GAME_OPEN = opts => {
-    if (opts && opts.wait && dark() === false) return chooser();
+    if (opts && opts.wait) return chooser();
     openNight();
   };
   window.MX_GAME_CLOSE = () => { if (window.MX_FLAPPY_CLOSE) window.MX_FLAPPY_CLOSE(); if (!box.hidden) btn.click(); };

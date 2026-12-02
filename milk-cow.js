@@ -6,7 +6,7 @@
    Sta sopra a tutto, ma non intercetta i clic. Ogni posa è fatta di parametri che si interpolano piano,
    così i passaggi (sdraiata → in piedi → salto) sono continui. */
 (() => {
-  // MX_COW_LIB: caricata solo per disegnare Mimì altrove (es. Flappy Mimì nell'editor): niente mucca a spasso sulla pagina
+  // MX_COW_LIB: caricata solo per disegnare Mimì altrove (es. Quantum Mimì nell'editor): niente mucca a spasso sulla pagina
   const LIB = !!window.MX_COW_LIB && !window.MX_COW_LIB_DONE;
   if (window.MX_COW && LIB) return;
   const cv = document.createElement("canvas");
@@ -243,7 +243,7 @@
     }
   }
 
-  // disegno di Mimì e della nuvola quantistica su un'altra tela (usato da Flappy Mimì)
+  // disegno di Mimì e della nuvola quantistica su un'altra tela (usato da Quantum Mimì)
   window.MX_COW = {
     draw(c, t, s, dead) { const k = ctx; ctx = c; try { drawCow(t, s, dead); } finally { ctx = k; } },
     fog(c, t, x, y, k, dir, hot) { const kk = ctx; ctx = c; try { drawFog(t, x, y, k, dir, hot); } finally { ctx = kk; } },
