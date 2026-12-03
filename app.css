@@ -482,3 +482,17 @@ body:has(.s-conv) #mxhelp{display:none!important}
 .edhl mark{color:transparent;background:rgba(255,196,0,.32);border-radius:2px}
 .edhl mark.cur{background:rgba(240,110,30,.6);box-shadow:0 0 0 1px #f0884a}
 :root[data-theme="light"] .msg.mine .bub{background:#db6a2c;border-color:transparent;color:#fff}
+.wn{max-width:520px}.wncow{display:flex;flex-direction:column;align-items:center;margin:-4px 0 12px}.wncow svg{width:150px;height:auto;animation:wncow 1.6s ease-in-out infinite}.wncow i{font-size:13px;opacity:.75;margin-top:2px}@keyframes wncow{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.wncow svg{animation:none}}.wnhead{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:14px;opacity:.85}
+.wnver{flex:none;font:600 12px var(--font-mono,monospace);padding:3px 10px;border-radius:999px;background:var(--accent-soft,#fdf1e8);color:var(--accent,#db6a2c)}
+.wnlist{margin:0;padding:0;list-style:none}.wnlist li{position:relative;padding:8px 0 8px 22px;border-top:1px solid var(--line,rgba(127,127,127,.15));line-height:1.45}
+.wnlist li:first-child{border-top:0}.wnlist li::before{content:"";position:absolute;left:4px;top:15px;width:7px;height:7px;border-radius:50%;background:var(--purple,#7a4fd0)}
+.sheet .wn{max-height:62vh;overflow-y:auto}.sheet .wncow svg{width:120px}.sheet .wnlist li{font-size:.92rem;color:var(--ink)}
+.sheet .wnver{background:rgba(219,106,44,.15);color:#f2914f}:root[data-theme="light"] .sheet .wnver{color:#b4501a}
+/* accesso con GitHub */
+.ghlogin{width:100%;max-width:360px;margin:6px auto 4px;text-align:center}
+.ghlogin .ghbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:#1f2328!important;color:#fff!important;border:1px solid rgba(255,255,255,.18)}
+:root[data-theme="light"] .ghlogin .ghbtn{background:#1f2328!important;color:#fff!important}
+.ghlogin .ghbtn span{display:grid}
+.ghlogin .tokhelp{margin:8px 0 0}
+.ghlogin .or{display:flex;align-items:center;gap:10px;margin:16px 0 2px;color:var(--mut);font-size:.8rem}
+.ghlogin .or::before,.ghlogin .or::after{content:"";flex:1;height:1px;background:var(--line)}

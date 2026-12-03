@@ -14,9 +14,9 @@
 #mxhelp:hover{transform:translateY(-2px);border-color:var(--mxt-ac)}
 :root[data-theme="dark"] #mxhelp{box-shadow:0 10px 24px -12px rgba(0,0,0,.7)}
 /* in fila con gli altri pulsanti in basso a destra (giochi, scatola, scanner) */
-body.mxh .cowdock,body.mxh .gamebtn{right:96px!important}
+body.mxh .cowdock,body.mxh .gamebtn:not(.qm){right:96px!important}
 @media (max-width:699px){#mxhelp{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:48px;height:44px;border-radius:14px}#mxhelp svg{width:26px;height:26px}
-  body.mxh .cowdock,body.mxh .gamebtn{right:66px!important}}
+  body.mxh .cowdock,body.mxh .gamebtn:not(.qm){right:66px!important}}
 #mxhelp:focus-visible{outline:2px solid #7a4fd0;outline-offset:2px}
 :root{--mxt-bg:#fffcf6;--mxt-fg:#1d1726;--mxt-mut:#5f586b;--mxt-line:#e3dacb;--mxt-ac:#7a4fd0;--mxt-or:#db6a2c}
 :root[data-theme="dark"]{--mxt-bg:#1a1529;--mxt-fg:#efeaf8;--mxt-mut:#ada3c4;--mxt-line:#2e2545;--mxt-ac:#a184ec;--mxt-or:#f2914f}

@@ -418,7 +418,7 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
 <rect x="28" y="50" width="14" height="12" rx="3" fill="#2a2236"/><circle cx="62" cy="8" r="2.4" fill="#f0884a"/></svg>`;
   const css = document.createElement("style");
   css.textContent = `
-.cowdock{position:fixed;right:22px;bottom:22px;z-index:70;display:flex;gap:10px;align-items:flex-end}
+.cowdock{position:fixed;right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:70;display:flex;gap:10px;align-items:flex-end}
 .cowtool{width:64px;height:58px;border-radius:18px;background:var(--milk);border:1px solid var(--line);box-shadow:var(--sh-1);display:grid;place-items:center;cursor:grab;touch-action:none;user-select:none;transition:transform .15s,opacity .2s}
 .cowtool:hover{transform:translateY(-2px)}
 .cowtool svg{width:46px;height:42px;pointer-events:none}

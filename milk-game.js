@@ -11,11 +11,16 @@
   const dark = () => document.documentElement.dataset.theme === "dark";
   const css = document.createElement("style");
   css.textContent = `
-.gamebtn{position:fixed;right:22px;bottom:22px;z-index:8100;width:64px;height:58px;border-radius:18px;display:grid;place-items:center;cursor:pointer;
+.gamebtn{position:fixed;right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:8100;width:64px;height:58px;box-sizing:border-box;border-radius:18px;display:grid;place-items:center;cursor:pointer;
   background:#1a1529;border:1px solid rgba(239,234,248,.12);box-shadow:0 6px 18px rgba(0,0,0,.4);transition:transform .15s}
-.gamebtn:hover{transform:translateY(-2px)}.gamebtn svg{width:42px;height:36px}
+.gamebtn:hover{transform:translateY(-2px)}.gamebtn svg{width:42px;height:36px;display:block}
 .gamebtn.on{background:#f2914f}
 :root:not([data-theme="dark"]) .gamebtn,html.noanim .gamebtn{display:none}
+/* Quantum Mimì: nella stessa fila, con tutti e due i temi (scuro: accanto a Nightmare; chiaro: accanto agli strumenti della mucca) */
+:root .gamebtn.qm{display:grid;right:170px}
+:root:not([data-theme="dark"]) .gamebtn.qm{right:var(--qmr,244px);background:#fffcf6;border-color:rgba(42,34,54,.14);box-shadow:0 6px 16px -8px rgba(42,34,54,.35)}
+html.mxwaitonly .gamebtn.qm,html.noanim .gamebtn.qm{display:none!important}
+@media (max-width:699px){:root .gamebtn.qm{right:120px}}
 .mxwait{display:none;position:fixed;left:50%;top:var(--mxwt,64px);transform:translateX(-50%);z-index:8150;align-items:center;gap:8px;
   padding:4px 6px 4px 10px;font-size:11px!important;opacity:.85;border-radius:999px;background:rgba(26,21,41,.92);border:1px solid rgba(196,168,255,.3);color:#efeaf8;font:500 13px system-ui,sans-serif;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 html.mxplaying .mxwait{display:flex}
@@ -94,6 +99,15 @@ html.mxplaying.mxmini{overflow:auto!important}
 .mxover button{background:#f2914f;color:#1d1222;border:0;border-radius:999px;padding:10px 22px;font:inherit;font-weight:600;cursor:pointer}
 .mxover ol{text-align:left;margin:10px auto 16px;padding-left:22px;font-family:"Geist Mono",monospace;font-size:13px;color:#d9ccff;max-width:260px}
 .mxover ol li.me{color:#f2914f}
+.mxover .mxu,.mxfl .mxu{font-style:italic;font-family:"Latin Modern",serif;color:#c4a8ff;font-size:.95em}
+.mxname{margin:10px auto 14px;max-width:300px;text-align:center}
+.mxname label{display:block;font-family:"Latin Modern",serif;font-style:italic;font-size:15px;opacity:.85;margin-bottom:6px}
+.mxname div{display:flex;gap:6px}
+.mxname input{flex:1;min-width:0;padding:9px 12px;border-radius:999px;border:1px solid rgba(196,168,255,.35);background:rgba(255,255,255,.06);color:inherit;font:15px "Geist",system-ui,sans-serif;outline:0}
+.mxname input:focus{border-color:#f2914f}
+.mxname button{margin:0!important;padding:9px 16px!important;font-size:15px!important}
+.mxname small{display:block;margin-top:6px;opacity:.6;font-size:11.5px}
+:root:not([data-theme="dark"]) .mxfl .mxname input{background:#fff;border-color:rgba(106,63,208,.25)}
 .mxover small{display:block;color:#9a90b2;font-size:12px;margin-top:8px}
 .mxintro{position:relative;overflow:hidden;padding:34px 40px 28px!important;min-width:min(560px,92vw)!important;
   background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(180,30,50,.28),transparent 70%),linear-gradient(180deg,#1a1022,#0d0814)!important;border-color:rgba(242,145,79,.25)!important}
@@ -134,6 +148,16 @@ html.mxplaying.mxmini{overflow:auto!important}
 <circle cx="24" cy="13" r="9" fill="rgba(188,212,255,.18)" stroke="rgba(220,232,255,.9)" stroke-width="1.2"/></svg>`;
   const btn = document.createElement("div"); btn.className = "gamebtn"; btn.title = "Nightmare before the exam: clic per giocare, di nuovo clic per tornare"; btn.innerHTML = ICON;
   document.body.append(btn);
+  // pulsante di Quantum Mimì (home del computer, entrambi i temi)
+  const qbtn = document.createElement("div"); qbtn.className = "gamebtn qm"; qbtn.title = "Quantum Mimì: Mimì attraversa le barriere di potenziale";
+  qbtn.innerHTML = `<svg viewBox="0 0 48 40"><defs><radialGradient id="qmg"><stop offset="0" stop-color="#fff0be"/><stop offset=".5" stop-color="#ff9a5c" stop-opacity=".55"/><stop offset="1" stop-color="#7a4fd0" stop-opacity="0"/></radialGradient></defs>
+<circle cx="24" cy="20" r="17" fill="url(#qmg)"/><g fill="none" stroke="#b18cff" stroke-width="1.4"><ellipse cx="24" cy="20" rx="19" ry="6.5"/><ellipse cx="24" cy="20" rx="19" ry="6.5" transform="rotate(60 24 20)"/><ellipse cx="24" cy="20" rx="19" ry="6.5" transform="rotate(-60 24 20)"/></g>
+<circle cx="24" cy="20" r="8.5" fill="#fffaf0" stroke="#7a4fd0" stroke-width="1.4"/><text x="24" y="24.6" text-anchor="middle" font-family="Latin Modern,Georgia,serif" font-style="italic" font-size="13" fill="#5b2fc0">ψ</text></svg>`;
+  qbtn.onclick = () => window.MX_FLAPPY && window.MX_FLAPPY(true);
+  if (!window.MX_PLAYGROUND) document.body.append(qbtn);
+  // tema chiaro: si mette subito a sinistra degli strumenti della mucca (la loro larghezza cambia con lo schermo)
+  const placeQ = () => { const d = document.querySelector(".cowdock"); if (d && d.offsetWidth) qbtn.style.setProperty("--qmr", (innerWidth - d.getBoundingClientRect().left + 10) + "px"); };
+  setInterval(placeQ, 1500); addEventListener("resize", placeQ);
   const box = document.createElement("div"); box.className = "mxgame"; box.hidden = true;
   box.innerHTML = '<canvas></canvas><div class="mxhud"><span><button type="button" class="mxhome" aria-label="Torna alla home" title="Torna alla home (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.2L12 4l8.5 7.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v9a1 1 0 0 0 1 1h3.5v-5.5h3V20H17a1 1 0 0 0 1-1v-9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg><span>Home</span></button></span><span class="hc"><span id="gL" class="lives"></span><span class="sc">Punti <b id="gS">0</b></span></span><span>Record <b id="gR">0</b></span></div><div class="mxover" id="gO"></div>';
   document.body.append(box);
@@ -415,30 +439,51 @@ html.mxplaying.mxmini{overflow:auto!important}
       ctx.globalAlpha = 1; return true;
     });
   }
-  // ---------- fine partita, record e classifica ----------
-  // MILKeX Mobile: la stessa classifica, letta e scritta direttamente su GitHub (issue "classifica")
-  const MX_REPO = "GabryTucci/MILKeX-app";
-  async function ghScore(score) {
-    const tok = window.MX_GH_TOKEN(), H = { Authorization: "Bearer " + tok, Accept: "application/vnd.github+json" };
-    const gh = (path, opt = {}) => fetch("https://api.github.com" + path, { ...opt, headers: { ...H, ...(opt.body ? { "Content-Type": "application/json" } : {}) } }).then(r => r.ok ? r.json() : Promise.reject(r.status));
-    const me = (await gh("/user")).login;
-    let iss = (await gh(`/repos/${MX_REPO}/issues?labels=classifica&state=all&per_page=5`))[0];
-    if (!iss) iss = await gh(`/repos/${MX_REPO}/issues`, { method: "POST", body: JSON.stringify({ title: "Classifica di Mucca Invaders", body: "Record dei giocatori di MILKeX.", labels: ["classifica"] }) });
-    const read = async () => (await gh(`/repos/${MX_REPO}/issues/${iss.number}/comments?per_page=100`)).map(c => { const m = /<!--\s*milkex-score:\s*([^,>]+),\s*(\d+)\s*-->/.exec(c.body || ""); return m && { login: m[1].trim(), score: +m[2], id: c.id }; }).filter(Boolean);
-    let rows = await read();
-    if (score) {
-      const mine = rows.find(x => x.login.toLowerCase() === me.toLowerCase()), body = `**${me}**: ${score} punti\n\n<!-- milkex-score: ${me},${score} -->`;
-      if (!mine) await gh(`/repos/${MX_REPO}/issues/${iss.number}/comments`, { method: "POST", body: JSON.stringify({ body }) });
-      else if (score > mine.score) await gh(`/repos/${MX_REPO}/issues/comments/${mine.id}`, { method: "PATCH", body: JSON.stringify({ body }) });
-      rows = await read();
+  // ---------- classifica unica dei giochi (MILKeX, MILKeX Mobile, MILKeX Games) ----------
+  // Sta nel Worker di Cloudflare. Chi usa MILKeX compare con il suo account GitHub (verificato, con la μ accanto);
+  // su MILKeX Games si gioca senza account e si sceglie un nome la prima volta.
+  const SCORES = "https://milkex-auth.gabrieletucci05.workers.dev/scores";
+  const NAMEKEY = "milkex.games.name";
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  async function scoreCall(game, score, name) {
+    if (window.MX_GH_TOKEN || window.MX_GAMES) {   // dal browser direttamente al Worker
+      const hd = { "Content-Type": "application/json" };
+      if (window.MX_GH_TOKEN) hd.Authorization = "Bearer " + window.MX_GH_TOKEN();
+      const r = score ? await fetch(SCORES, { method: "POST", headers: hd, body: JSON.stringify({ game, score, name }) }) : await fetch(SCORES + "?game=" + game);
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || "");
+      return { me: (j.me && j.me.name) || name || "", top: j.top.map(x => ({ login: x.name, score: x.score, milkex: x.milkex })) };
     }
-    rows.sort((a, b) => b.score - a.score);
-    return { me, top: rows.slice(0, 10) };
+    // MILKeX sul computer: passa dal server, che firma con l'account GitHub dell'utente
+    const r = await fetch("/api/score?game=" + (game === "mimi" ? "mimi" : ""), score ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ score }) } : {});
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || "");
+    return j;
   }
-  function showTop(j) {
-    const ol = over.querySelector("#gTop"); if (!ol) return;
-    ol.innerHTML = j.top.length ? j.top.map(x => `<li class="${x.login.toLowerCase() === j.me.toLowerCase() ? "me" : ""}">${x.login} — ${x.score}</li>`).join("") : "<li>sei il primo!</li>";
+  function drawTop(el, j) {
+    el.innerHTML = j.top.length ? j.top.map(x => `<li class="${String(x.login).toLowerCase() === String(j.me).toLowerCase() ? "me" : ""}">${esc(x.login)}${x.milkex ? ' <i class="mxu" title="utente di MILKeX">μ</i>' : ""} — ${x.score}</li>`).join("") : "<li>sei il primo!</li>";
   }
+  // el: l'elenco della classifica nel pannello di fine partita
+  window.MX_SCORE_UI = async (el, game, score) => {
+    if (!el) return;
+    let name = null; try { name = localStorage.getItem(NAMEKEY); } catch { }
+    if (window.MX_GAMES && score && !name) {   // MILKeX Games: la prima volta si sceglie il nome
+      const box = document.createElement("div"); box.className = "mxname";
+      box.innerHTML = `<label>Il tuo nome per la classifica</label><div><input maxlength="18" placeholder="es. Marco" autocomplete="nickname"><button type="button">Entra</button></div><small>Lo vedono tutti i giocatori. Puoi cambiarlo dalle impostazioni dei giochi.</small>`;
+      el.replaceWith(box);
+      const inp = box.querySelector("input"), go = async () => {
+        const v = inp.value.trim(); if (v.length < 2) { inp.focus(); return; }
+        try { localStorage.setItem(NAMEKEY, v); } catch { }
+        const ol = document.createElement("ol"); ol.className = el.className; ol.id = el.id; if (el.dataset.style) ol.dataset.style = el.dataset.style; ol.innerHTML = "<li>classifica in arrivo…</li>"; box.replaceWith(ol);
+        window.MX_SCORE_UI(ol, game, score);
+      };
+      box.querySelector("button").onclick = e => { e.stopPropagation(); go(); };
+      inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") go(); });
+      inp.addEventListener("pointerdown", e => e.stopPropagation());
+      setTimeout(() => inp.focus(), 50);
+      return;
+    }
+    try { const j = await scoreCall(game, score, name); if (el.isConnected) (el.dataset.style === "q" ? window.MX_DRAW_TOP_Q : drawTop)(el, j); }
+    catch (e) { if (el.isConnected) el.outerHTML = `<small>Classifica non disponibile${e && e.message ? " (" + esc(e.message) + ")" : ""}.</small>`; }
+  };
   // l'esame è sempre fra poco: mezz'ora da adesso, arrotondata per eccesso al quarto d'ora (18:02 → 18:45)
   let EXAM = null;
   function examTime(fresh) {
@@ -461,16 +506,7 @@ html.mxplaying.mxmini{overflow:auto!important}
       <p><b style="font-family:'Latin Modern',serif;font-size:30px;color:#f2914f;font-weight:400">${G.score}</b> punti · ondata ${G.wave}<br>record personale ${Math.max(best, G.score)}</p>
       <ol id="gTop"><li>classifica in arrivo…</li></ol><button id="gAgain">Gioca ancora</button><small>Clic sull'icona in basso a destra per tornare alla home</small></div>`;
     over.querySelector("#gAgain").onclick = () => newGame();
-    try {
-      if (window.MX_GH_TOKEN) { const j = await ghScore(isRec || !best ? Math.max(best, G.score) : 0); showTop(j); return; }
-      const r = await fetch("/api/score", isRec || !best ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ score: Math.max(best, G.score) }) } : {});
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error || "");
-      const ol = over.querySelector("#gTop"); if (!ol) return;
-      ol.innerHTML = j.top.length ? j.top.map(x => `<li class="${x.login.toLowerCase() === j.me.toLowerCase() ? "me" : ""}">${x.login} — ${x.score}</li>`).join("") : "<li>sei il primo!</li>";
-    } catch (e) {
-      const ol = over.querySelector("#gTop"); if (ol) ol.outerHTML = "<small>Classifica di tutti gli utenti non disponibile (serve GitHub collegato).</small>";
-    }
+    window.MX_SCORE_UI(over.querySelector("#gTop"), "nightmare", isRec || !best ? Math.max(best, G.score) : 0);
   }
   const DRIP = `<svg class="drip" viewBox="0 0 300 26" preserveAspectRatio="none"><path d="M0 0H300V4C292 4 290 6 288 12C286 18 282 18 281 12C280 6 276 5 262 5C250 5 247 7 246 16C245 24 239 24 238 16C237 8 232 5 214 5C196 5 194 6 193 9C192 12 188 12 187 9C186 6 180 5 156 5C140 5 137 8 136 20C135 26 129 26 128 20C127 9 122 5 104 5C86 5 83 7 82 11C81 14 77 14 76 11C75 7 70 5 56 5C44 5 41 8 40 14C39 20 33 20 32 14C31 7 26 4 0 4Z" fill="#9e1328"/><path d="M0 0H300V2H0Z" fill="#c8243c"/></svg>`;
   let clockT = 0;
@@ -494,10 +530,11 @@ html.mxplaying.mxmini{overflow:auto!important}
   const openNight = () => { if (box.hidden) { mini = !window.MX_PLAYGROUND; btn.click(); } };
   // Quantum Mimì: si carica la prima volta che serve, insieme al disegno di Mimì se la pagina non ce l'ha
   const load = src => new Promise((ok, ko) => { const s = document.createElement("script"); s.src = BASE + src; s.onload = ok; s.onerror = ko; document.body.append(s); });
-  window.MX_FLAPPY = async () => {
+  // full: dalla home (schermo intero); senza: nell'attesa, finestra ridotta sopra la pagina
+  window.MX_FLAPPY = async full => {
     if (!window.MX_COW) { window.MX_COW_LIB = 1; await load("milk-cow.js").catch(() => { }); }
     if (!window.MX_FLAPPY_OPEN) await load("milk-flappy.js");
-    window.MX_FLAPPY_OPEN(!window.MX_PLAYGROUND);
+    window.MX_FLAPPY_OPEN(!full && !window.MX_PLAYGROUND);
   };
   // nell'attesa si sceglie il gioco
   function chooser() {

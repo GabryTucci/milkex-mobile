@@ -42,6 +42,12 @@ html.mxflappy .gamebtn{display:none!important}
 .mxfl .flover button{margin-top:4px;border:0;border-radius:999px;padding:12px 30px;color:#fff;font:inherit;font-size:18px;cursor:pointer;
   background:linear-gradient(135deg,#7a4fd0,#e0703a);box-shadow:0 10px 26px -10px rgba(224,112,58,.75);transition:transform .15s}
 .mxfl .flover button:hover{transform:translateY(-1px)}
+.mxfl .flover ol.top{list-style:none;counter-reset:q;margin:4px auto 16px;padding:0;max-width:280px;text-align:left;font:13px "Geist Mono",ui-monospace,monospace}
+.mxfl .flover ol.top li{counter-increment:q;display:flex;gap:10px;align-items:baseline;padding:5px 10px;border-radius:10px;color:var(--q-mut)}
+.mxfl .flover ol.top li::before{content:counter(q);width:16px;color:var(--q-vio)}
+.mxfl .flover ol.top li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mxfl .flover ol.top li b{color:var(--q-ink);font-weight:500}
+.mxfl .flover ol.top li.me{background:rgba(255,154,92,.14);color:var(--q-ink)}.mxfl .flover ol.top li.me b{color:var(--q-acc)}
+.mxfl .flover .nolb{font-size:13px}
 .mxfl .flover .gq{display:inline-flex;align-items:center;gap:4px;margin:0 0 14px;padding:4px;border-radius:999px;border:1px solid var(--q-line);font:500 11px "Geist Mono",ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--q-mut)}
 .mxfl .flover .gq span{padding:0 8px}
 .mxfl .flover .gq button{margin:0;padding:6px 14px;font:500 12px "Geist",system-ui,sans-serif;letter-spacing:0;text-transform:none;background:none;box-shadow:none;color:var(--q-mut)}
@@ -91,7 +97,7 @@ html.mxflappy .gamebtn{display:none!important}
     if (!G || G.over) return;
     if (!G.started) { G.started = true; over.innerHTML = ""; }
     // la spinta non è istantanea: la velocità raggiunge il valore voluto in pochi centesimi di secondo
-    G.boost = -.48 * Math.sqrt(H / 700); G.flapT = performance.now();
+    G.boost = -.38 * Math.sqrt(H / 700); G.flapT = performance.now();   // salto più contenuto
   }
   function addWall(t) {
     const gh = gapH(), m = 80, top = m + Math.random() * Math.max(10, H - 2 * m - gh);
@@ -322,6 +328,17 @@ html.mxflappy .gamebtn{display:none!important}
     if (k > .02) window.MX_COW.fog(c, t, 0, 0, k, 1, false);
     c.restore();
   }
+  // classifica unica (la stessa di MILKeX, MILKeX Mobile e MILKeX Games): la gestisce milk-game.js (MX_SCORE_UI)
+  window.MX_DRAW_TOP_Q = (el, j) => {
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    el.innerHTML = j.top.length ? j.top.map(x => `<li class="${String(x.login).toLowerCase() === String(j.me).toLowerCase() ? "me" : ""}"><span>${esc(x.login)}${x.milkex ? ' <i class="mxu" title="utente di MILKeX">μ</i>' : ""}</span><b>${x.score}</b></li>`).join("") : "<li>sei il primo!</li>";
+  };
+  function leaderboard(score) {
+    const el = over.querySelector("#flTop"); if (!el) return;
+    el.dataset.style = "q";
+    if (window.MX_SCORE_UI) window.MX_SCORE_UI(el, "mimi", score);
+    else el.outerHTML = '<p class="nolb">Classifica non disponibile.</p>';
+  }
   function die(t, why) {
     G.over = true; G.vy = -.25; G.deadT = t;
     G.boom.push({ x: G.x, y: G.y - 24 * CS, t, c: "#ff9a5c" });
@@ -333,8 +350,10 @@ html.mxflappy .gamebtn{display:none!important}
       if (!G || !G.over) return;
       over.innerHTML = `<div><div class="kick">${isRec ? "nuovo record" : "misura effettuata"}</div><h2>${isRec ? "Record!" : "<em>Decoerenza</em>"}</h2>
         <div class="sub">${msg}</div><div class="big">${G.score}</div><p>record personale ${Math.max(best, G.score)}</p>
+        <ol class="top" id="flTop"><li>classifica in arrivo…</li></ol>
         <button id="flAgain">Gioca ancora</button></div>`;
       over.querySelector("#flAgain").onclick = e => { e.stopPropagation(); startScreen(true); };
+      leaderboard(isRec || !best ? Math.max(best, G.score) : 0);
     }, 700);
   }
   function startScreen(quick) {
