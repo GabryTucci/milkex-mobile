@@ -1,6 +1,6 @@
 // Test del χ²: quiz a tempo sulle domande generate dall'AI per un progetto.
 // Lo stesso file serve l'app sul computer (quiz.html) e MILKeX Mobile: cambia solo da dove si leggono e dove si salvano i dati.
-//   MX_QUIZ(root, { load, saveResult, saveQuestions?, genUrl?, katex?, key?, openSection? })
+//   MX_CHI(root, { load, saveResult, saveQuestions?, genUrl?, katex?, key?, openSection? })
 //   load()       → { questions: [...], results: [...] }
 //   saveResult(r) salva un quiz svolto; saveQuestions(lista) salva tutte le domande dopo le modifiche nella sezione Domande
 //   openSection({ file, line, title, chapter, num }) apre gli appunti al paragrafo consigliato; tornando indietro il quiz
@@ -357,7 +357,7 @@
   const css = () => { if (!document.getElementById("mxq-css")) document.head.append(el("style", { id: "mxq-css" }, CSS)); };
   // per l'anteprima delle domande generate (ai.html): un'opzione-grafico già disegnata, o null se è testo
   window.MX_QUIZ_PLOT = o => { if (!isPlot(o)) return null; css(); return el("span", { class: "mxq", style: "display:block;max-width:15em;margin:0;padding:0" }, el("span", { class: "plot", html: plotSvg(o) })); };
-  window.MX_QUIZ = function (root, src) {
+  window.MX_CHI = function (root, src) {
     css();
     let Q = [], R = [], tab = "new", timer = 0, view = { tab: "new" };
     const TABS = ["new", "res", "err", "edit"];
