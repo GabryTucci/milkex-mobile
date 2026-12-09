@@ -916,6 +916,13 @@
       }
       render();
     }).catch(e => box.replaceChildren(el("div", { class: "box empty" }, el("h3", {}, "Non riesco a caricare il Test"), el("p", {}, e.message || String(e)))));
-    return { reload: () => src.load().then(d => { Q = d.questions || []; R = d.results || []; render(); }) };
+    // freccia "indietro" dell'app: da un quiz in corso, da un resoconto o da un'altra scheda si torna alla pagina iniziale del Test.
+    // Restituisce true se l'ha gestita (altrimenti l'app esce dal Test).
+    const back = () => {
+      if (view.running) { root.querySelector(".runtop .btn")?.click(); return true; }   // chiede conferma come "Esci"
+      if (view.rid || tab !== "new") { tab = "new"; render(-1); const s = scroller(); s && s.scrollTo({ top: 0 }); return true; }
+      return false;
+    };
+    return { back, reload: () => src.load().then(d => { Q = d.questions || []; R = d.results || []; render(); }) };
   };
 })();
