@@ -20,6 +20,13 @@
   // ------------------------------------------------------------------ testo di una pagina
   // Dalla lista di pdf.js si costruisce una stringa con spazi normalizzati e, se serve, il riquadro di ogni carattere
   // (coordinate PDF). Lo stesso procedimento sul PDF vecchio e su quello nuovo dà stringhe confrontabili.
+  // larghezza relativa di un carattere in un font serif (come quello degli appunti)
+  let _cctx = null; const _cw = new Map();
+  function charW(c) {
+    if (_cw.has(c)) return _cw.get(c);
+    if (!_cctx) { _cctx = document.createElement("canvas").getContext("2d"); _cctx.font = "100px 'Latin Modern', 'CMU Serif', Georgia, serif"; }
+    const v = Math.max(15, _cctx.measureText(c).width); _cw.set(c, v); return v;
+  }
   function model(items, withBoxes) {
     let s = "", last = null;
     const boxes = withBoxes ? [] : null;
@@ -28,11 +35,14 @@
       if (!it.str) { if (it.hasEOL) space(); continue; }
       const tr = it.transform, fh = Math.hypot(tr[2], tr[3]) || it.height || 10, x = tr[4], y = tr[5];
       if (last && (Math.abs(y - last.y) > fh * 0.5 || x - last.x1 > fh * 0.15)) space();
-      const str = it.str.replace(/\s+/g, " "), n = str.length || 1, w = it.width || 0;
+      const str = it.str.replace(/\s+/g, " "), w = it.width || 0;
+      let cw = null, tot = 0, acc = 0;
+      if (boxes) { cw = [...str].map(charW); tot = cw.reduce((a, b) => a + b, 0) || 1; }
       for (let i = 0; i < str.length; i++) {
+        const x0 = boxes ? x + w * acc / tot : 0; if (boxes) acc += cw[i];
         if (str[i] === " ") { space(); continue; }
         s += str[i];
-        boxes && boxes.push([x + w * i / n, y - fh * 0.22, x + w * (i + 1) / n, y + fh * 0.8]);
+        boxes && boxes.push([x0, y - fh * 0.22, x + w * acc / tot, y + fh * 0.8]);
       }
       last = { y, x1: x + w };
       if (it.hasEOL) space();
@@ -116,6 +126,7 @@
         L[2] = Math.max(L[2], r[2]); L[1] = Math.min(L[1], r[1]); L[3] = Math.max(L[3], r[3]);
       } else out.push(r.slice());
     }
+    for (const r of out) { const pad = (r[3] - r[1]) * 0.06; r[0] -= pad; r[2] += pad; }
     return out;
   }
   // carattere sotto un punto (coordinate PDF): il più vicino sulla stessa riga
@@ -259,6 +270,12 @@
     return { bytes: await out.save(), count: n };
   }
 
+  // al massimo un aggiornamento per fotogramma, sempre con l'ultima posizione
+  function perFrame(fn) {
+    let args = null, run = false;
+    const tick = async () => { const a = args; args = null; try { await fn(...a); } finally { if (args) requestAnimationFrame(tick); else run = false; } };
+    return (...a) => { args = a; if (!run) { run = true; requestAnimationFrame(tick); } };
+  }
   // ------------------------------------------------------------------ stile
   const css = `
 .mxhl-l{position:absolute;inset:0;pointer-events:none;z-index:3}
@@ -350,6 +367,17 @@
 #mxhl-pop .dot.on::after{content:"";position:absolute;inset:5px;border-radius:50%;border:3px solid #fff}
 #mxhl-pop .mxhl-pal,#mxhl-pop .mxhl-penp,#mxhl-pop .mxhl-erp{flex:none}
 #mxhl-pop .mxhl-act.plain{color:inherit}
+#mxhl-bar .ti .lb{display:none}
+#mxhl-bar.lbl .ti{width:auto;display:flex;align-items:flex-end;gap:6px;padding:0 10px 0 6px}
+#mxhl-bar.lbl .ti.ic{align-items:center;padding:0 10px 0 8px}
+#mxhl-bar.lbl .ti .lb{display:block;font:500 13px/1 var(--font-ui,"Geist",system-ui,sans-serif);white-space:nowrap;margin-bottom:12px}
+#mxhl-bar.lbl .ti.ic .lb{margin:0}
+#mxhl-sheet.ask>div{max-width:400px;padding:20px 22px 16px}
+#mxhl-sheet.ask h3{font:500 16px/1.35 var(--font-ui,"Geist",system-ui,sans-serif);margin:0 0 6px}
+#mxhl-sheet.ask p{margin:0;font-size:13px}
+#mxhl-sheet.ask .row{margin-top:18px}
+#mxhl-sheet .b.danger{background:#d2452f;border-color:#d2452f;color:#fff}
+#mxhl-sheet .b.danger:hover{background:#b93a26;color:#fff}
 /* ---- stile MILKeX ---- */
 #mxhl-bar,#mxhl-pop,#mxhl-sheet>div{
   --hp:var(--panel,var(--glass,#fffcf6));--hp2:var(--panel2,var(--glass2,#f8f3ea));--hi:var(--text,var(--ink,#1d1726));--hm:var(--muted,var(--mut,#7a7385));
@@ -451,7 +479,8 @@
     // annulla/ripeti: istantanee dell'elenco; il ripristino segna come nuove (t = adesso) le voci cambiate, così vince anche nella sincronizzazione
     const snap = () => JSON.stringify(st.items, (k, v) => k[0] === "_" ? undefined : v);
     let undoS = [], redoS = [], last = snap();
-    const save = () => { const now = snap(); if (now !== last) { undoS.push(last); if (undoS.length > 100) undoS.shift(); redoS = []; last = now; } st.dirty = true; writeLocal(opts.key, st); sync(); updUndo(); };
+    const save = pre => { const now = snap(), base = pre ?? last; if (now !== base) { undoS.push(base); if (undoS.length > 100) undoS.shift(); redoS = []; } last = now; st.dirty = true; writeLocal(opts.key, st); sync(); updUndo(); };
+    let busy = 0;   // azione in corso (gomma): la sincronizzazione non sposta la base dell'annulla
     function restore(from, to) {
       if (!from.length) return;
       const target = JSON.parse(from.pop()), cur = snap(); to.push(cur);
@@ -473,7 +502,7 @@
       syncing = (async () => {
         try {
           const rem = st.dirty ? await remote(opts.key, st.items) : await remote(opts.key);
-          st.items = merge(st.items, rem); st.dirty = false; syncErr = ""; last = snap();
+          st.items = merge(st.items, rem); st.dirty = false; syncErr = ""; if (!busy) last = snap();
           writeLocal(opts.key, st); repaint();
         } catch (e) { syncErr = e.message; }
         finally { syncing = null; updBar(); if (again) { again = false; sync(); } }
@@ -531,8 +560,10 @@
         }
       };
       const start = async (cx, cy) => { const p = await toPdf(cx, cy); if (p.i < 0) return null; return { ...p, a: p.i, b: p.i, cx, cy }; };
-      const move = async (d, cx, cy) => { const p = await toPdf(cx, cy); if (p.i >= 0 && p.n === d.n) { d.b = p.i; preview(d.m, d.n, Math.min(d.a, d.b), Math.max(d.a, d.b) + 1); } };
-      const end = (d, cx, cy) => {
+      const moveNow = async (d, cx, cy) => { const p = await toPdf(cx, cy); if (p.i >= 0 && p.n === d.n) { d.b = p.i; preview(d.m, d.n, Math.min(d.a, d.b), Math.max(d.a, d.b) + 1); } };
+      const move = perFrame(moveNow);
+      const end = async (d, cx, cy) => {
+        await moveNow(d, cx, cy);
         div.querySelectorAll(".mxhl-l .pv").forEach(x => x.remove());
         if (Math.hypot(cx - d.cx, cy - d.cy) < 6) return;   // un clic o un tocco non fa niente
         const [a, b] = words(d.m.s, Math.min(d.a, d.b), Math.max(d.a, d.b) + 1);
@@ -572,22 +603,22 @@
       };
       const erStart = async (cx, cy) => {
         clearTimeout(fadeT); penErase(cx, cy);
-        er = { changed: false, cx, cy };
+        er = { changed: false, cx, cy, pre: snap() }; busy++;
         if (erMode === "obj") { erObj(cx, cy); return; }
         const p = await toPdf(cx, cy); if (!er) return;
         Object.assign(er, { n: p.n, m: p.m, a: p.i, b: p.i });
         if (p.i >= 0) erShow(p.m, p.i, p.i + 1);
       };
-      const erMove = async (cx, cy) => {
+      const erMove = perFrame(async (cx, cy) => {
         if (!er) return; penErase(cx, cy);
         if (erMode === "obj") { erObj(cx, cy); return; }
         const p = await toPdf(cx, cy);
         if (!er || p.i < 0 || p.n !== er.n) return;
         if (er.a < 0) er.a = p.i;
         er.b = p.i; erShow(er.m, Math.min(er.a, er.b), Math.max(er.a, er.b) + 1);
-      };
+      });
       const erEnd = () => {
-        const e = er; er = null; if (!e) return;
+        const e = er; er = null; if (!e) return; busy = Math.max(0, busy - 1);
         div.querySelectorAll(".mxhl-l i.er").forEach(x => x.classList.remove("er"));
         if (erMode === "px" && e.ga != null && e.gb > e.ga) {
           const T = docText(opts.getDoc());
@@ -602,7 +633,7 @@
             }
           }
         }
-        if (e.changed) { save(); repaint(); }
+        if (e.changed) { save(e.pre); repaint(); }
         if (erBack) switchTool(prevTool);
       };
       div.addEventListener("pointerdown", e => {
@@ -657,7 +688,7 @@
         clearTimeout(fadeT); fadeT = null;
         document.querySelectorAll(".mxhl-pen path.go").forEach(x => x.remove());
         cur = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        cur.setAttribute("stroke", penC); cur.setAttribute("stroke-width", PEN_W[penW]); cur.setAttribute("vector-effect", "non-scaling-stroke");
+        cur.setAttribute("stroke", "#fff"); cur.style.filter = `drop-shadow(0 0 1px ${penC}) drop-shadow(0 0 1.5px ${penC}) drop-shadow(0 0 5px ${penC})`; cur.setAttribute("stroke-width", PEN_W[penW]); cur.setAttribute("vector-effect", "non-scaling-stroke");
         pts = "M" + pt(cx, cy) + " L" + pt(cx + 0.01, cy + 0.01); cur.setAttribute("d", pts); cur._pts = [[cx, cy]]; cur._div = div; cur._r0 = div.getBoundingClientRect(); penLayer(div).append(cur);
       };
       const go = (cx, cy) => { if (!cur) return; pts += " L" + pt(cx, cy); cur.setAttribute("d", pts); cur._pts.push([cx, cy]); };
@@ -699,10 +730,7 @@
     }
     // ---- barra degli strumenti
     function updBar() {
-      if (!bar || !bar.querySelector(".st")) return;
-      const s = bar.querySelector(".st"), n = live().length;
-      s.textContent = (n === 1 ? "1 evidenziazione" : n + " evidenziazioni") + (st.dirty ? (syncErr ? " · solo su questo dispositivo" : " · sincronizzo…") : "");
-      s.title = syncErr || "";
+      if (!bar) return;
       const mb = bar.querySelector(".miss"); if (!mb) return;
       mb.hidden = !missing.length; mb.textContent = missing.length === 1 ? "1 da ricontrollare" : missing.length + " da ricontrollare";
     }
@@ -717,9 +745,7 @@
       bar = buildBar();
       if (opts.barHost) { const r = opts.barHost().getBoundingClientRect(); bar.style.left = (r.left + r.width / 2) + "px"; bar.style.maxWidth = Math.max(280, r.width - 16) + "px"; bar.style.setProperty("--mxhl-top", (r.top + 8) + "px"); }
       else if (opts.barTop) bar.style.setProperty("--mxhl-top", opts.barTop());
-      document.body.append(bar); updUndo(); bar.querySelector(".ti.on")?.scrollIntoView({ inline: "nearest", block: "nearest" }); if (isPen) { say("Disegna sul PDF: dopo il tempo di inattività i tratti scompaiono.", 3500); return; } updBar();
-      if (isEr) { say(erMode === "px" ? "Passa sulle parole da togliere dall'evidenziazione." : "Tocca un'evidenziazione o un tratto per toglierlo.", 3500); return; }
-      say(matchMedia("(pointer: coarse)").matches ? "Evidenzia con la penna; con il dito scorri. Per cambiare un'evidenziazione usa la gomma." : "Trascina sul testo per evidenziare. Per cambiare un'evidenziazione usa la gomma.", 4200);
+      document.body.append(bar); fitBar(); updUndo(); bar.querySelector(".ti.on")?.scrollIntoView({ inline: "nearest", block: "nearest" }); updBar();
       checkMissing();
     }
     // ---- barra orizzontale: annulla/ripeti, un evidenziatore per colore, penna a scomparsa, gomma, altro
@@ -741,35 +767,41 @@
       setTimeout(() => document.addEventListener("pointerdown", popOut, true));
     }
     function buildBar() {
-      const t = (cls, label, kid, onclick) => el("button", { class: "ti " + cls, title: label, "aria-label": label, onclick }, kid);
+      const t = (cls, label, kid, onclick, short) => el("button", { class: "ti " + cls, title: label, "aria-label": label, onclick }, kid, el("span", { class: "lb" }, short || label));
       const known = COLORS.some(([k]) => k === color);
       const hls = COLORS.map(([c, n]) => t(tool === "hl" && color === c ? "on" : "", "Evidenziatore " + n.toLowerCase(), marker(c), e => {
         if (tool === "hl" && color === c) return openPop(e.currentTarget, hlPop());
         color = c; localStorage.setItem("mx.hl.color", c); closePop(); if (tool !== "hl") switchTool("hl"); else refreshBar();
-      }));
+      }, n));
       const free = t(tool === "hl" && !known ? "on" : "", "Evidenziatore con un altro colore", marker(known ? "conic" : color), e => {
         if (tool === "hl" && !known) return openPop(e.currentTarget, hlPop());
         if (tool !== "hl") switchTool("hl");
         openPop(bar.querySelector(".ti.free") || e.currentTarget, hlPop());
-      });
+      }, "Colore");
       free.classList.add("free");
       if (known) free.querySelector("svg").innerHTML = free.querySelector("svg").innerHTML.replace(/fill="conic"/g, 'fill="url(#mxhl-rb)"') + '<defs><linearGradient id="mxhl-rb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f33"/><stop offset=".35" stop-color="#fd3"/><stop offset=".65" stop-color="#3c6"/><stop offset="1" stop-color="#36f"/></linearGradient></defs>';
-      const pen = t(tool === "pen" ? "on" : "", "Penna a scomparsa", fineliner(penC), e => { if (tool === "pen") return openPop(e.currentTarget, penPanel()); closePop(); switchTool("pen"); });
+      const pen = t(tool === "pen" ? "on" : "", "Penna a scomparsa", fineliner(penC), e => { if (tool === "pen") return openPop(e.currentTarget, penPanel()); closePop(); switchTool("pen"); }, "Penna");
       const er = t("ic" + (tool === "er" ? " on" : ""), "Gomma", eraserIc(), e => { if (tool === "er") return openPop(e.currentTarget, erPanel()); closePop(); switchTool("er"); });
       const more = t("ic", "Altro", line("M5 12h.01M12 12h.01M19 12h.01"), e => openPop(e.currentTarget, el("div", { class: "mxhl-erp" },
         el("button", { class: "mxhl-act plain", onclick: () => { closePop(); importFile(); } }, "Importa le evidenziazioni da Appunti+"),
         el("button", { class: "mxhl-act plain", onclick: () => { closePop(); download(); } }, "Scarica il PDF evidenziato"),
         missing.length ? el("button", { class: "mxhl-act", onclick: () => { closePop(); showMissing(); } }, missing.length === 1 ? "1 evidenziazione da ricontrollare" : missing.length + " evidenziazioni da ricontrollare") : null,
-        el("span", { class: "st", style: "opacity:.65;font-size:12px;padding:2px 4px" }))));
+        null)), "Altro");
       return el("div", { id: "mxhl-bar", class: "tb" },
         t("ic u", "Annulla", line("M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"), undo),
         t("ic r", "Ripeti", line("M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"), redo),
         el("span", { class: "sep" }), ...hls, free, pen, er, el("span", { class: "sep" }), more,
         el("button", { class: "b miss", hidden: "", onclick: showMissing }, ""),
-        el("span", { class: "st tb-st" }),
         t("ic", "Chiudi", line("M6 6l12 12M18 6 6 18"), () => setMode(false)));
     }
-    function refreshBar() { if (!on || !bar) return; const nb = buildBar(); nb.style.cssText = bar.style.cssText; bar.replaceWith(nb); bar = nb; updUndo(); updBar(); }
+    function refreshBar() { if (!on || !bar) return; const nb = buildBar(); nb.style.cssText = bar.style.cssText; bar.replaceWith(nb); bar = nb; fitBar(); updUndo(); updBar(); }
+    // con spazio a sufficienza mostra i nomi degli strumenti, altrimenti solo le icone
+    function fitBar() {
+      if (!bar) return;
+      bar.classList.remove("lbl");   // nella barra degli evidenziatori solo icone
+    }
+    addEventListener("resize", () => { if (!bar) return; if (opts.barHost) { const r = opts.barHost().getBoundingClientRect(); bar.style.left = (r.left + r.width / 2) + "px"; bar.style.maxWidth = Math.max(280, r.width - 16) + "px"; } fitBar(); });
+    if (window.ResizeObserver && opts.barHost) setTimeout(() => { const h = opts.barHost(); if (h) new ResizeObserver(() => dispatchEvent(new Event("resize"))).observe(h); }, 0);
     function hlPop() {
       return palette(color, op, (c, o) => { color = c; op = o; localStorage.setItem("mx.hl.color", c); localStorage.setItem("mx.hl.op", String(o)); const keep = pop; pop = null; refreshBar(); pop = keep; });
     }
@@ -792,16 +824,31 @@
     async function clearPage() {
       const doc = opts.getDoc(), n = visiblePage(); if (!doc || !n) return;
       const T = docText(doc); await T.ready;
-      let k = 0;
-      for (const hl of live()) { const L = locate(T, hl); if (!L) continue; const p0 = where(T, L.a)[0], p1 = where(T, L.b - 1)[0]; if (n >= p0 && n <= p1) { Object.assign(hl, { del: 1, t: Date.now() }); k++; } }
+      const list = live().filter(hl => { const L = locate(T, hl); if (!L) return false; const p0 = where(T, L.a)[0], p1 = where(T, L.b - 1)[0]; return n >= p0 && n <= p1; });
+      if (!list.length) return;
+      closePop();
+      if (!await ask(`Cancellare ${list.length === 1 ? "l'evidenziazione" : "le " + list.length + " evidenziazioni"} di pagina ${n}?`, "Cancella")) return;
+      for (const hl of list) Object.assign(hl, { del: 1, t: Date.now() });
       opts.pageDiv(n)?.querySelectorAll(".mxhl-pen path").forEach(x => x.remove());
-      if (k) { save(); repaint(); }
-      say(k ? `Tolte ${k === 1 ? "1 evidenziazione" : k + " evidenziazioni"} da pagina ${n}.` : `Nessuna evidenziazione a pagina ${n}.`, 2600);
-      updBar();
+      save(); repaint(); updBar();
     }
-    function clearAll() {
-      const list = live(); if (!list.length) { say("Non ci sono evidenziazioni in questo documento.", 2400); return; }
-      if (!confirm(`Eliminare tutte le ${list.length === 1 ? "1 evidenziazione" : list.length + " evidenziazioni"} di questo documento? Non si può annullare.`)) return;
+    // finestra di conferma con lo stile di MILKeX
+    function ask(text, okLabel) {
+      return new Promise(res => {
+        const sh = el("div", { id: "mxhl-sheet", class: "ask" });
+        const done = v => { sh.remove(); removeEventListener("keydown", key, true); res(v); };
+        const key = e => { if (e.key === "Escape") { e.preventDefault(); done(false); } else if (e.key === "Enter") { e.preventDefault(); done(true); } };
+        sh.onclick = e => { if (e.target === sh) done(false); };
+        sh.append(el("div", {}, el("h3", {}, text), el("p", {}, "Puoi sempre tornare indietro con Annulla nella barra."),
+          el("div", { class: "row" }, el("button", { class: "b", onclick: () => done(false) }, "Annulla"), el("button", { class: "b danger", onclick: () => done(true) }, okLabel))));
+        document.body.append(sh); addEventListener("keydown", key, true);
+        sh.querySelector(".danger").focus();
+      });
+    }
+    async function clearAll() {
+      const list = live(); if (!list.length) return;
+      closePop();
+      if (!await ask(`Eliminare ${list.length === 1 ? "l'evidenziazione" : "tutte le " + list.length + " evidenziazioni"} di questo documento?`, "Elimina")) return;
       for (const hl of list) Object.assign(hl, { del: 1, t: Date.now() });
       document.querySelectorAll(".mxhl-pen path").forEach(x => x.remove());
       save(); repaint(); updBar();
@@ -888,6 +935,12 @@
         say(`PDF scaricato con ${count} evidenziazioni`);
       } catch (e) { say("Non riesco a preparare il PDF: " + e.message, 4200); }
     }
+    addEventListener("keydown", e => {
+      if (!on || !(e.ctrlKey || e.metaKey) || e.target.closest?.("input,textarea,.CodeMirror,[contenteditable]")) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+      else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); }
+    }, true);
     sync();
     return {
       paint, repaint, sync,
