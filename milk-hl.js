@@ -960,11 +960,14 @@
           if (!got.length) return say("In questo PDF non ho trovato evidenziazioni sul testo. Se l'app le esporta come immagine non si possono leggere.", 5200);
           const doc = opts.getDoc(), T = docText(doc); await T.ready;
           const have = new Set(live().map(x => skel(x.q).k + "|" + x.c));
-          const add = got.filter(x => !have.has(skel(x.q).k + "|" + x.c));
+          // solo le evidenziazioni che si ritrovano nel PDF di MILKeX: il PDF del progetto è quello giusto
+          const fit = got.filter(x => locate(T, x));
+          if (!fit.length) return say("Nessuna evidenziazione corrisponde a questo documento: forse è il PDF di un altro progetto. Non ho importato niente.", 5600);
+          const add = fit.filter(x => !have.has(skel(x.q).k + "|" + x.c));
           st.items.push(...add); save(); repaint();
-          if (adoptColors(got)) { const cur = COLORS.find(([k]) => k === color) || COLORS[0]; color = cur[0]; localStorage.setItem("mx.hl.color", color); if (cur[2] > 0) { op = cur[2]; localStorage.setItem("mx.hl.op", String(op)); } refreshBar(); }
-          const lost = add.filter(x => !locate(T, x)).length;
-          say(`Importate ${add.length} evidenziazioni` + (got.length - add.length ? ` (${got.length - add.length} c'erano già)` : "") + (lost ? `; ${lost} non si ritrovano nel PDF attuale` : ""), 5200);
+          if (adoptColors(fit)) { const cur = COLORS.find(([k]) => k === color) || COLORS[0]; color = cur[0]; localStorage.setItem("mx.hl.color", color); if (cur[2] > 0) { op = cur[2]; localStorage.setItem("mx.hl.op", String(op)); } refreshBar(); }
+          const lost = got.length - fit.length, dup = fit.length - add.length;
+          say(`Importate ${add.length} evidenziazioni` + (dup ? ` (${dup} c'erano già)` : "") + (lost ? `; ${lost} non corrispondono al PDF e le ho lasciate fuori` : ""), 5600);
         } catch (e) { say("Non riesco a leggere il PDF: " + e.message, 4200); }
       };
       inp.click();
