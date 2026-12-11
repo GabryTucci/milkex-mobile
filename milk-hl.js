@@ -8,6 +8,30 @@
   "use strict";
   const HL_URL = "https://milkex-auth.gabrieletucci05.workers.dev/highlights";
   const COLORS = [["#c8472b", "Rosso"], ["#5c7a3a", "Verde"], ["#c99a4b", "Ocra"], ["#65308a", "Viola"], ["#2456c8", "Blu"]];
+  // tavolozza personale: dopo un'importazione prende i colori degli appunti importati
+  const COLORS0 = COLORS.map(x => x.slice());
+  try { const v = JSON.parse(localStorage.getItem("mx.hl.pal") || "null"); if (Array.isArray(v) && v.length === COLORS.length && v.every(x => /^#[0-9a-f]{6}$/i.test(x[0]))) COLORS.splice(0, COLORS.length, ...v); } catch {}
+  function colorName(hex) {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    if (d < .12) return mx > .8 ? "Bianco" : mx < .25 ? "Nero" : "Grigio";
+    let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360;
+    return h < 15 || h >= 340 ? "Rosso" : h < 40 ? "Arancione" : h < 70 ? (mx < .7 ? "Ocra" : "Giallo") : h < 165 ? "Verde" : h < 200 ? "Azzurro" : h < 255 ? "Blu" : h < 300 ? "Viola" : "Rosa";
+  }
+  // i colori importati (dal più usato) prendono il posto del colore più simile della tavolozza
+  function adoptColors(list) {
+    const freq = new Map(), ops = new Map(); for (const x of list) { const k = x.c.toLowerCase(); freq.set(k, (freq.get(k) || 0) + 1); if (x.o > 0 && x.o <= 1) (ops.get(k) || ops.set(k, []).get(k)).push(x.o); }
+    const opFor = k => { const v = (ops.get(k) || []).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : null; };   // opacità più tipica di quel colore
+    const dist = (a, b) => { const p = hex2rgb(a), q = hex2rgb(b); return (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; };
+    const used = new Set(), out = COLORS0.map(x => x.slice());
+    for (const [c] of [...freq].sort((a, b) => b[1] - a[1])) {
+      if (used.size === out.length) break;
+      let bi = -1, bd = Infinity; out.forEach((x, i) => { if (!used.has(i) && dist(x[0], c) < bd) { bd = dist(x[0], c); bi = i; } });
+      used.add(bi); out[bi] = [c, colorName(c), opFor(c)];
+    }
+    if (!used.size) return false;
+    COLORS.splice(0, COLORS.length, ...out); localStorage.setItem("mx.hl.pal", JSON.stringify(out));
+    return true;
+  }
   const PEN_COLORS = [["#e8402e", "Rosso"], ["#5fe04a", "Verde"], ["#2a55f5", "Blu"], ["#c22cf0", "Viola"], ["#ffe94a", "Giallo"]];
   const PEN_W = [1, 2.5, 4, 6, 9, 13];
   const OP0 = 0.49;   // opacità predefinita, come Appunti+
@@ -565,7 +589,7 @@
       const end = async (d, cx, cy) => {
         await moveNow(d, cx, cy);
         div.querySelectorAll(".mxhl-l .pv").forEach(x => x.remove());
-        if (Math.hypot(cx - d.cx, cy - d.cy) < 6) return;   // un clic o un tocco non fa niente
+        if (Math.hypot(cx - d.cx, cy - d.cy) < 6) return editAt(div, cx, cy);   // un tocco su un'evidenziazione: cambia colore e opacità
         const [a, b] = words(d.m.s, Math.min(d.a, d.b), Math.max(d.a, d.b) + 1);
         const q = d.m.s.slice(a, b).trim(); if (!q) return;
         const T = docText(opts.getDoc()), g = T.starts[d.n - 1];
@@ -680,6 +704,18 @@
       if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("class", "mxhl-pen"); svg.setAttribute("viewBox", "0 0 1000 1000"); svg.setAttribute("preserveAspectRatio", "none"); div.append(svg); }
       return svg;
     }
+    // effetto neon con un filtro SVG (funziona anche su Safari/iPad): alone sfocato del colore + anima bianca
+    function neon(svg, c) {
+      const id = "mxneon" + c.replace(/[^0-9a-z]/gi, "");
+      if (!svg.querySelector("#" + id)) {
+        let defs = svg.querySelector("defs"); if (!defs) { defs = document.createElementNS("http://www.w3.org/2000/svg", "defs"); svg.prepend(defs); }
+        const f = document.createElementNS("http://www.w3.org/2000/svg", "filter");
+        f.id = id; f.setAttribute("filterUnits", "userSpaceOnUse"); f.setAttribute("x", "-50"); f.setAttribute("y", "-50"); f.setAttribute("width", "1100"); f.setAttribute("height", "1100");
+        f.innerHTML = `<feGaussianBlur in="SourceGraphic" stdDeviation="3.5" result="b"/><feMorphology in="SourceAlpha" operator="erode" radius="0.7" result="e"/><feFlood flood-color="#fff" result="w0"/><feComposite in="w0" in2="e" operator="in" result="w"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/><feMergeNode in="w"/></feMerge>`;
+        defs.append(f);
+      }
+      return id;
+    }
     function penBind(div) {
       if (div.__mxpen) return; div.__mxpen = true;
       let cur = null, pts = "";
@@ -688,7 +724,7 @@
         clearTimeout(fadeT); fadeT = null;
         document.querySelectorAll(".mxhl-pen path.go").forEach(x => x.remove());
         cur = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        cur.setAttribute("stroke", "#fff"); cur.style.filter = `drop-shadow(0 0 1px ${penC}) drop-shadow(0 0 1.5px ${penC}) drop-shadow(0 0 5px ${penC})`; cur.setAttribute("stroke-width", PEN_W[penW]); cur.setAttribute("vector-effect", "non-scaling-stroke");
+        cur.setAttribute("stroke", penC); cur.setAttribute("filter", `url(#${neon(penLayer(div), penC)})`); cur.setAttribute("stroke-width", PEN_W[penW]); cur.setAttribute("vector-effect", "non-scaling-stroke");
         pts = "M" + pt(cx, cy) + " L" + pt(cx + 0.01, cy + 0.01); cur.setAttribute("d", pts); cur._pts = [[cx, cy]]; cur._div = div; cur._r0 = div.getBoundingClientRect(); penLayer(div).append(cur);
       };
       const go = (cx, cy) => { if (!cur) return; pts += " L" + pt(cx, cy); cur.setAttribute("d", pts); cur._pts.push([cx, cy]); };
@@ -758,20 +794,33 @@
     let pop = null;
     function closePop() { pop?.remove(); pop = null; document.removeEventListener("pointerdown", popOut, true); }
     function popOut(e) { if (pop && !pop.contains(e.target) && !e.target.closest?.("#mxhl-bar")) closePop(); }
+    // tocco su un'evidenziazione: finestrella con colore e opacità
+    function editAt(div, cx, cy) {
+      for (const x of div.querySelectorAll(".mxhl-l i[data-id]")) {
+        const r = x.getBoundingClientRect();
+        if (cx < r.left - 2 || cx > r.right + 2 || cy < r.top - 2 || cy > r.bottom + 2) continue;
+        const hl = st.items.find(h => h.id === x.dataset.id); if (!hl || hl.del) continue;
+        const n = opts.pageNum(div);
+        openPop(x, palette(hl.c, opOf(hl), (c, o) => { Object.assign(hl, { c, o, t: Date.now() }); save(); paint(div, n); }));
+        return;
+      }
+    }
     function openPop(btn, content) {
       const same = pop && pop._btn === btn; closePop(); if (same) return;
       pop = el("div", { id: "mxhl-pop" }, content); pop._btn = btn; document.body.append(pop);
       const r = btn.getBoundingClientRect(), w = pop.offsetWidth;
-      pop.style.top = (bar.getBoundingClientRect().bottom + 8) + "px";
+      let top = (bar && bar.contains(btn) ? bar.getBoundingClientRect().bottom : r.bottom) + 8;
+      if (top + pop.offsetHeight > innerHeight - 8) top = Math.max(8, r.top - pop.offsetHeight - 8);   // non c'è posto sotto: sopra
+      pop.style.top = top + "px";
       pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
       setTimeout(() => document.addEventListener("pointerdown", popOut, true));
     }
     function buildBar() {
       const t = (cls, label, kid, onclick, short) => el("button", { class: "ti " + cls, title: label, "aria-label": label, onclick }, kid, el("span", { class: "lb" }, short || label));
       const known = COLORS.some(([k]) => k === color);
-      const hls = COLORS.map(([c, n]) => t(tool === "hl" && color === c ? "on" : "", "Evidenziatore " + n.toLowerCase(), marker(c), e => {
+      const hls = COLORS.map(([c, n, o]) => t(tool === "hl" && color === c ? "on" : "", "Evidenziatore " + n.toLowerCase(), marker(c), e => {
         if (tool === "hl" && color === c) return openPop(e.currentTarget, hlPop());
-        color = c; localStorage.setItem("mx.hl.color", c); closePop(); if (tool !== "hl") switchTool("hl"); else refreshBar();
+        color = c; localStorage.setItem("mx.hl.color", c); if (o > 0 && o <= 1) { op = o; localStorage.setItem("mx.hl.op", String(o)); } closePop(); if (tool !== "hl") switchTool("hl"); else refreshBar();
       }, n));
       const free = t(tool === "hl" && !known ? "on" : "", "Evidenziatore con un altro colore", marker(known ? "conic" : color), e => {
         if (tool === "hl" && !known) return openPop(e.currentTarget, hlPop());
@@ -785,6 +834,7 @@
       const more = t("ic", "Altro", line("M5 12h.01M12 12h.01M19 12h.01"), e => openPop(e.currentTarget, el("div", { class: "mxhl-erp" },
         el("button", { class: "mxhl-act plain", onclick: () => { closePop(); importFile(); } }, "Importa le evidenziazioni da Appunti+"),
         el("button", { class: "mxhl-act plain", onclick: () => { closePop(); download(); } }, "Scarica il PDF evidenziato"),
+        COLORS.some((x, i) => x[0] !== COLORS0[i][0]) ? el("button", { class: "mxhl-act plain", onclick: () => { closePop(); COLORS.splice(0, COLORS.length, ...COLORS0.map(x => x.slice())); localStorage.removeItem("mx.hl.pal"); refreshBar(); } }, "Ripristina i colori di MILKeX") : null,
         missing.length ? el("button", { class: "mxhl-act", onclick: () => { closePop(); showMissing(); } }, missing.length === 1 ? "1 evidenziazione da ricontrollare" : missing.length + " evidenziazioni da ricontrollare") : null,
         null)), "Altro");
       return el("div", { id: "mxhl-bar", class: "tb" },
@@ -912,6 +962,7 @@
           const have = new Set(live().map(x => skel(x.q).k + "|" + x.c));
           const add = got.filter(x => !have.has(skel(x.q).k + "|" + x.c));
           st.items.push(...add); save(); repaint();
+          if (adoptColors(got)) { const cur = COLORS.find(([k]) => k === color) || COLORS[0]; color = cur[0]; localStorage.setItem("mx.hl.color", color); if (cur[2] > 0) { op = cur[2]; localStorage.setItem("mx.hl.op", String(op)); } refreshBar(); }
           const lost = add.filter(x => !locate(T, x)).length;
           say(`Importate ${add.length} evidenziazioni` + (got.length - add.length ? ` (${got.length - add.length} c'erano già)` : "") + (lost ? `; ${lost} non si ritrovano nel PDF attuale` : ""), 5200);
         } catch (e) { say("Non riesco a leggere il PDF: " + e.message, 4200); }
@@ -924,10 +975,10 @@
       try {
         const bytes = await opts.getBytes();
         const { bytes: outb, count } = await exportPdf(bytes, opts.getDoc(), list);
-        const name = (opts.fileName || "appunti").replace(/\.pdf$/i, "") + " - evidenziato.pdf";
+        const name = (opts.fileName || "appunti").replace(/\.pdf$/i, "") + ".pdf";
         const blob = new Blob([outb], { type: "application/pdf" }), file = new File([blob], name, { type: "application/pdf" });
         if (navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia("(pointer: coarse)").matches) {
-          try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === "AbortError") return; }
+          try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; }
         }
         if (opts.save) return opts.save(blob, name, count);
         const a = el("a", { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove();
@@ -943,7 +994,7 @@
     }, true);
     sync();
     return {
-      paint, repaint, sync,
+      paint, repaint, sync, download, get count() { return live().length; },
       toggle: () => setMode(!on), get on() { return on; },
       off: () => setMode(false),
       docChanged: () => { missing = []; repaint(); },
