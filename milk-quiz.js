@@ -21,11 +21,22 @@
   function loadKatex(base) {
     if (window.katex) return Promise.resolve();
     if (kxP) return kxP;
-    base = base || KX_CDN;
+    // prima la copia che sta con l'app (anche senza rete), poi il sito esterno; dopo 6 secondi il quiz si apre comunque
+    // e le formule rimaste in LaTeX si disegnano appena KaTeX arriva
+    const from = [base || (window.ROOT || "/") + "vendor/katex/", KX_CDN];
     kxP = new Promise(res => {
-      const l = document.createElement("link"); l.rel = "stylesheet"; l.href = base + "katex.min.css"; document.head.append(l);
-      const s = document.createElement("script"); s.src = base + "katex.min.js"; s.onload = res; s.onerror = res; document.head.append(s);
-      setTimeout(res, 6000);
+      const go = i => {
+        if (i >= from.length) { kxP = null; return res(); }   // alla prossima apertura si riprova
+        const s = document.createElement("script"); s.src = from[i] + "katex.min.js";
+        s.onerror = () => { s.remove(); go(i + 1); };
+        s.onload = () => {
+          if (!window.katex) return s.onerror();
+          const l = document.createElement("link"); l.rel = "stylesheet"; l.href = from[i] + "katex.min.css"; l.onload = l.onerror = res; document.head.append(l);   // il quiz si apre quando c'è anche lo stile, altrimenti le formule appaiono doppie
+          document.querySelectorAll("[data-kxraw]").forEach(x => { const d = x.dataset.kxraw === "1"; delete x.dataset.kxraw; draw(x, x.textContent, d); });
+        };
+        document.head.append(s);
+      };
+      go(0); setTimeout(res, 6000);
     });
     return kxP;
   }
@@ -41,7 +52,8 @@
     return e;
   }
   const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const tex = (src, disp) => { const s = el("span"); try { katex.render(src, s, { throwOnError: false, displayMode: !!disp, macros: { ...MACROS } }); } catch { s.textContent = src; } return s; };
+  const draw = (s, src, disp) => { try { katex.render(src, s, { throwOnError: false, displayMode: !!disp, macros: { ...MACROS } }); } catch { s.textContent = src; if (!window.katex) s.dataset.kxraw = disp ? "1" : "0"; } return s; };
+  const tex = (src, disp) => draw(el("span"), src, disp);
   // testo con formule: $…$, $$…$$, \(…\), \[…\] con KaTeX; **grassetto** e *corsivo*
   function rich(text, tag = "span", cls) {
     const out = el(tag, cls ? { class: cls } : {});

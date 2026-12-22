@@ -41,6 +41,8 @@
   const hex2rgb = c => { const n = parseInt(String(c).replace("#", ""), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
   const rgb2hex = (r, g, b) => "#" + [r, g, b].map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0")).join("");
 
+  // il contesto non deve tagliare a metà un simbolo: mezzo carattere non si può salvare né sincronizzare
+  const whole = q => q.replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g, "");
   // ------------------------------------------------------------------ testo di una pagina
   // Dalla lista di pdf.js si costruisce una stringa con spazi normalizzati e, se serve, il riquadro di ogni carattere
   // (coordinate PDF). Lo stesso procedimento sul PDF vecchio e su quello nuovo dà stringhe confrontabili.
@@ -64,12 +66,14 @@
       if (last && (Math.abs(y - last.y) > fh * 0.5 || x - last.x1 > fh * 0.15)) space();
       const str = it.str.replace(/\s+/g, " "), w = it.width || 0, mf = !!(boxes && isMathFont && isMathFont(it.fontName));
       let cw = null, tot = 0, acc = 0;
-      if (boxes) { cw = [...str].map(charW); tot = cw.reduce((a, b) => a + b, 0) || 1; }
+      if (boxes) { cw = []; for (const c of str) { cw.push(charW(c)); if (c.length > 1) cw.push(0); } tot = cw.reduce((a, b) => a + b, 0) || 1; }
       for (let i = 0; i < str.length; i++) {
+        const low = i > 0 && /[\uDC00-\uDFFF]/.test(str[i]);   // seconda metà di un simbolo come 𝜓: stesso riquadro della prima
+        if (low && boxes) { s += str[i]; const b = boxes[boxes.length - 1]; boxes.push(b && b.slice()); mt[s.length - 1] = mt[s.length - 2]; continue; }
         const x0 = boxes ? x + w * acc / tot : 0; if (boxes) acc += cw[i];
         if (str[i] === " ") { space(); mt && (mt[s.length - 1] = false); continue; }
         s += str[i];
-        if (boxes) { boxes.push([x0, y - fh * 0.22, x + w * acc / tot, y + fh * 0.8]); mt[s.length - 1] = mf || MATHC.test(str[i]); }
+        if (boxes) { boxes.push([x0, y - fh * 0.22, x + w * acc / tot, y + fh * 0.8]); mt[s.length - 1] = mf || MATHC.test(String.fromCodePoint(str.codePointAt(i))); }
       }
       last = { y, x1: x + w };
       if (it.hasEOL) space();
@@ -85,11 +89,16 @@
     for (let i = 0; i < B.length; i++) if (B[i] && mt[i]) idx.push(i);
     m.blk = new Int32Array(B.length).fill(-1); m.bb = [];
     if (!idx.length) return;
+    // righe con parole normali: una formula nel testo non si attacca alla formula della riga sopra o sotto
+    const lines = [];
+    for (const w of m.s.matchAll(/[\p{L}]{4,}/gu)) { const i = w.index, b = B[i]; if (b && !mt[i] && !mt[i + 3]) lines.push((b[1] + b[3]) / 2); }
+    const prose = idx.map(i => { const b = B[i], c = (b[1] + b[3]) / 2, h = b[3] - b[1]; return lines.some(y => Math.abs(y - c) < h * .45); });
     const par = idx.map((_, k) => k), find = k => { while (par[k] !== k) k = par[k] = par[par[k]]; return k; };
     for (let u = 0; u < idx.length; u++) {
       const a = B[idx[u]], ha = a[3] - a[1];
       for (let v = u + 1; v < idx.length; v++) {
         const b = B[idx[v]], h = Math.max(ha, b[3] - b[1]);
+        if ((prose[u] || prose[v]) && Math.abs(a[1] + a[3] - b[1] - b[3]) > h * 1.5) continue;
         const gx = Math.max(0, Math.max(a[0], b[0]) - Math.min(a[2], b[2])), gy = Math.max(0, Math.max(a[1], b[1]) - Math.min(a[3], b[3]));
         // sulla stessa riga e vicini, oppure uno sopra l'altro (numeratore e denominatore)
         if ((gy === 0 && gx < h * 1.5) || (gx === 0 && gy < h * 0.6)) par[find(u)] = find(v);
@@ -240,9 +249,12 @@
   function locate(T, hl) {
     const q = hl.q || ""; if (!q.trim()) return null;
     const cands = [];
-    const qs = skel(q).k;
+    const qk = skel(q), qs = qk.k;
     if (qs.length >= 3) {
-      for (let j = T.sk.k.indexOf(qs); j >= 0; j = T.sk.k.indexOf(qs, j + 1)) cands.push([T.sk.map[j], T.sk.map[j + qs.length - 1] + 1]);
+      // la ricerca guarda solo lettere e cifre normali: le formule in testa e in coda si riprendono dal testo
+      const lead = q.slice(0, qk.map[0]), tail = q.slice(qk.map[qs.length - 1] + 1);
+      const wide = (a, b) => [lead && T.all.slice(Math.max(0, a - lead.length), a) === lead ? a - lead.length : a, tail && T.all.startsWith(tail, b) ? b + tail.length : b];
+      for (let j = T.sk.k.indexOf(qs); j >= 0; j = T.sk.k.indexOf(qs, j + 1)) cands.push(wide(T.sk.map[j], T.sk.map[j + qs.length - 1] + 1));
     }
     if (!cands.length) for (let j = T.all.indexOf(q); j >= 0; j = T.all.indexOf(q, j + 1)) cands.push([j, j + q.length]);
     if (!cands.length) return null;
@@ -267,13 +279,24 @@
       const r = m.boxes[i]; if (!r) continue;
       // un carattere di una formula: si evidenzia tutto il riquadro della formula
       const k = m.blk ? m.blk[i] : -1;
-      if (k >= 0) { if (!seen.has(k)) { seen.add(k); const q = m.bb[k].slice(); q.blk = true; out.push(q); } continue; }
+      if (k >= 0 && m.bb[k]) { if (!seen.has(k)) { seen.add(k); const q = m.bb[k].slice(); q.blk = true; out.push(q); } continue; }
       const L = out[out.length - 1];
       if (L && !L.blk && Math.abs(L[1] - r[1]) < (r[3] - r[1]) * 0.5 && r[0] - L[2] < (r[3] - r[1]) * 1.2) {
         L[2] = Math.max(L[2], r[2]); L[1] = Math.min(L[1], r[1]); L[3] = Math.max(L[3], r[3]);
       } else out.push(r.slice());
     }
     for (const r of out) { const pad = (r[3] - r[1]) * 0.06; r[0] -= pad; r[2] += pad; }
+    return out;
+  }
+  // più evidenziazioni dello stesso colore sulla stessa formula o riga: si colora una volta sola, senza zone più scure
+  function once(rs, done, c) {
+    const out = [];
+    for (const r of rs) {
+      const P = done.filter(d => d.c === c && Math.min(d.r[3], r[3]) - Math.max(d.r[1], r[1]) > (r[3] - r[1]) * .6);
+      let bits = [r];
+      for (const { r: d } of P) bits = bits.flatMap(b => d[2] <= b[0] || d[0] >= b[2] ? [b] : [[b[0], b[1], d[0], b[3]], [d[2], b[1], b[2], b[3]]].filter(x => x[2] - x[0] > .8));
+      for (const b of bits) { out.push(b); done.push({ c, r: b }); }
+    }
     return out;
   }
   // carattere sotto un punto (coordinate PDF): il più vicino sulla stessa riga
@@ -321,7 +344,89 @@
   // ------------------------------------------------------------------ Appunti+ e simili: evidenziazioni dentro il PDF
   // Le app per iPad «stampano» le evidenziazioni come riquadri pieni semitrasparenti (o in modalità Multiply).
   // Si leggono dalle istruzioni di disegno della pagina e si prende il testo che c'è sotto.
-  async function readMarked(bytes) {
+  // indici dei caratteri dentro un riquadro, divisi in tratti: nelle formule l'ordine del testo non è quello sulla pagina
+  function under(m, r) {
+    // un riquadro alto (attorno a una formula) sfiora anche le righe vicine: conta solo la parte centrale
+    const tall = r[3] - r[1] > 22 ? (r[3] - r[1]) * .15 + 2 : 0;
+    if (tall) { const q = under1(m, [r[0], r[1] + tall, r[2], r[3] - tall]); if (q.length) return q; }
+    return under1(m, r);
+  }
+  function under1(m, r) {
+    const [x0, y0, x1, y1] = r, runs = [];
+    m.boxes.forEach((b, i) => {
+      if (!b) return;
+      const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+      if (!(cx >= x0 - 1 && cx <= x1 + 1 && cy >= y0 - 2 && cy <= y1 + 2)) return;
+      const L = runs[runs.length - 1];
+      if (L && m.s.slice(L[1], i).replace(/\s/g, "").length <= 6) L[1] = i + 1; else runs.push([i, i + 1]);
+    });
+    const big = runs.filter(([a, b]) => m.s.slice(a, b).replace(/[\s\p{P}]/gu, "").length > 2);
+    // ai bordi la parola è intera o non c'è: conta se ne è coperta almeno metà
+    const L = /[\p{L}\p{M}]/u, edge = ([a, b]) => {
+      let i = a, j = a; while (i > 0 && L.test(m.s[i - 1])) i--; while (j < m.s.length && L.test(m.s[j])) j++;
+      if (i < a && j > a) a = (Math.min(j, b) - a) * 2 >= j - i ? i : Math.min(j, b);
+      i = b; j = b; while (i > 0 && L.test(m.s[i - 1])) i--; while (j < m.s.length && L.test(m.s[j])) j++;
+      if (i < b && j > b) b = (b - Math.max(i, a)) * 2 >= j - i ? j : Math.max(i, a);
+      return [a, b];
+    };
+    return (big.length ? big : runs.slice(0, 1)).map(edge).filter(([a, b]) => b > a);
+  }
+  // pezzi di riga in lettere normali, con la loro posizione: servono ad allineare due versioni della stessa pagina
+  function anchors(m) {
+    const out = []; let a = -1;
+    const end = b => { if (a >= 0) { const k = skel(m.s.slice(a, b)).k; if (k.length >= 10) out.push({ k, x: m.boxes[a][0], y: m.boxes[a][1] }); } a = -1; };
+    let y = 0;
+    for (let i = 0; i < m.s.length; i++) {
+      const b = m.boxes[i];
+      if (!b) continue;
+      if (a >= 0 && Math.abs(b[1] - y) > 2) end(i);
+      if (!/[A-Za-zÀ-ÿ,.;:'’-]/.test(m.s[i])) { end(i); continue; }
+      if (a < 0) { if (!/[A-Za-zÀ-ÿ]/.test(m.s[i])) continue; a = i; y = b[1]; }
+    }
+    end(m.s.length);
+    return out;
+  }
+  // Un PDF risalvato da iPhone o iPad ha il testo delle formule rovinato (𝜓 diventa 𝑔, «ffi» diventa «!»): cercarlo non basta.
+  // Le righe di testo normale vicine dicono di quanto si è spostata la pagina; il riquadro si riporta sul PDF di MILKeX
+  // e il testo si legge da lì.
+  function aligner(doc, T) {
+    const cache = new Map();
+    const boxes = n => {
+      if (!cache.has(n)) cache.set(n, doc.getPage(n).then(pg => pg.getTextContent()).then(tc => model(tc.items, true)));
+      return cache.get(n);
+    };
+    return async function (m, marks) {
+      const votes = [];
+      for (const an of anchors(m)) {
+        let c = 0;
+        for (let j = T.sk.k.indexOf(an.k); j >= 0 && c < 6; j = T.sk.k.indexOf(an.k, j + 1), c++) {
+          const [n, i] = where(T, T.sk.map[j]), b = (await boxes(n)).boxes[i];
+          if (b && Math.abs(b[0] - an.x) < 3) votes.push({ n, dx: b[0] - an.x, dy: b[1] - an.y, y: an.y });
+        }
+      }
+      for (const mk of marks) {
+        const cy = (mk.r[1] + mk.r[3]) / 2;
+        let best = null, bs = 0;
+        for (const v of votes) {
+          const same = votes.filter(u => u.n === v.n && Math.abs(u.dy - v.dy) < 1.5);
+          if (same.length < 2 || Math.min(...same.map(u => Math.abs(u.y - cy))) > 160) continue;
+          const sc = same.reduce((t, u) => t + 1 / (1 + Math.abs(u.y - cy) / 15), 0);
+          if (sc > bs) { bs = sc; best = v; }
+        }
+        if (!best) continue;
+        const M = await boxes(best.n), r = [mk.r[0] + best.dx, mk.r[1] + best.dy, mk.r[2] + best.dx, mk.r[3] + best.dy], runs = under(M, r);
+        if (!runs.length) continue;
+        // se sotto c'è testo normale deve essere lo stesso: altrimenti lì è cambiato qualcosa e si torna alla ricerca per testo
+        const w = (x, q) => q.flatMap(([a, b]) => (x.s.slice(a, b).match(/[A-Za-zÀ-ÿ]{4,}/g) || []));
+        const was = w(m, under(m, mk.r)), near = w(M, under(M, [r[0] - 40, r[1] - 14, r[2] + 40, r[3] + 14])).join(" ");
+        if (was.length && was.filter(x => near.includes(x)).length < was.length * .5) continue;
+        mk.at = { n: best.n, runs, s: M.s };
+      }
+      while (cache.size > 12) cache.delete(cache.keys().next().value);
+    };
+  }
+  async function readMarked(bytes, target) {
+    const align = target ? aligner(target.doc, target.T) : null;
     const doc = await pdfjsLib.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false }).promise;
     const O = pdfjsLib.OPS, found = [];
     const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
@@ -355,17 +460,16 @@
           } else if ((f === O.fill || f === O.eoFill) && path) {
             const [x0, y0, x1, y1] = path, w = x1 - x0, hgt = y1 - y0, c = st.fill;
             const light = c && hex2rgb(c).reduce((s, v) => s + v, 0) > 1.2, white = c && hex2rgb(c).every(v => v > 0.94);
-            if (c && !white && (st.ca < 0.95 || (st.mult && light)) && hgt > 3 && hgt < 60 && w > 4) marks.push({ r: path, c, o: st.ca < 0.95 ? Math.round(st.ca * 100) / 100 : OP0 });
+            if (c && !white && (st.ca < 0.95 || (st.mult && light)) && hgt > 3 && hgt < (st.ca < 0.95 && st.mult ? 400 : 60) && w > 4) marks.push({ r: path, c, o: st.ca < 0.95 ? Math.round(st.ca * 100) / 100 : OP0 });
             path = null;
           } else if (f === O.endPath || f === O.stroke || f === O.closeStroke || f === O.fillStroke) path = null;
         }
         if (!marks.length) { pg.cleanup(); continue; }
         const m = model((await pg.getTextContent()).items, true);
+        if (align) await align(m, marks);
         for (const mk of marks) {
-          const [x0, y0, x1, y1] = mk.r, idx = [];
-          m.boxes.forEach((b, i) => { if (b) { const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; if (cx >= x0 - 1 && cx <= x1 + 1 && cy >= y0 - 2 && cy <= y1 + 2) idx.push(i); } });
-          if (!idx.length) continue;
-          found.push({ pg: n, a: Math.min(...idx), b: Math.max(...idx) + 1, c: mk.c, o: mk.o, s: m.s });
+          const at = mk.at || { n, runs: under(m, mk.r), s: m.s };
+          for (const [a, b] of at.runs) found.push({ pg: at.n, a, b, c: mk.c, o: mk.o, s: at.s });
         }
         pg.cleanup();
       }
@@ -375,11 +479,24 @@
     const out = [];
     for (const f of found) {
       const L = out[out.length - 1];
-      if (L && L.pg === f.pg && L.c === f.c && f.a <= L.b + 2 && !f.s.slice(L.b, f.a).trim()) L.b = Math.max(L.b, f.b);
-      else if (!(L && L.pg === f.pg && f.a >= L.a && f.b <= L.b)) out.push({ ...f });
+      if (L && L.pg === f.pg && L.c === f.c && L.s === f.s && f.a <= L.b + 2 && !f.s.slice(L.b, f.a).trim()) L.b = Math.max(L.b, f.b);
+      else if (!(L && L.pg === f.pg && L.c === f.c && L.s === f.s && f.a >= L.a && f.b <= L.b)) out.push({ ...f });
     }
-    return out.map(f => ({ id: uid(), t: Date.now(), c: f.c, o: f.o, pg: f.pg, q: f.s.slice(f.a, f.b).trim(), pre: f.s.slice(Math.max(0, f.a - 40), f.a), suf: f.s.slice(f.b, f.b + 40) }))
+    return out.map(f => ({ id: uid(), t: Date.now(), c: f.c, o: f.o, pg: f.pg, q: f.s.slice(f.a, f.b).trim(), pre: whole(f.s.slice(Math.max(0, f.a - 40), f.a)), suf: whole(f.s.slice(f.b, f.b + 40)) }))
       .filter(x => x.q);
+  }
+
+  // di quelle lette, solo ciò che non è già evidenziato con lo stesso colore: importando due volte non si raddoppia niente
+  function fresh(T, have, got) {
+    const old = have.map(x => ({ c: x.c, l: locate(T, x) })).filter(x => x.l), add = [];
+    for (const x of got) {
+      const l = locate(T, x); if (!l) continue;
+      let n = 0, hit = 0;
+      const near = old.filter(o => o.c === x.c && o.l.a < l.b && o.l.b > l.a);
+      for (let i = l.a; i < l.b; i++) if (T.all[i].trim()) { n++; if (near.some(o => i >= o.l.a && i < o.l.b)) hit++; }
+      if (hit < n * .7) { add.push(x); old.push({ c: x.c, l }); }
+    }
+    return add;
   }
 
   // ------------------------------------------------------------------ PDF con le evidenziazioni (annotazioni vere)
@@ -388,13 +505,14 @@
     const { PDFDocument, PDFName, PDFArray, PDFString, PDFHexString } = PDFLib;
     const T = await docText(doc).ready, out = await PDFDocument.load(bytes, { updateMetadata: false });
     const pages = out.getPages(), ctx = out.context;
-    let n = 0;
+    let n = 0; const done = new Map();
     for (const hl of list) {
       const L = locate(T, hl); if (!L) continue;
       const [p0, a0] = where(T, L.a), [p1, b1] = where(T, L.b - 1);
       for (let p = p0; p <= p1; p++) {
         const m = await T.pageBoxes(p), a = p === p0 ? a0 : 0, b = p === p1 ? b1 + 1 : m.s.length;
-        const rs = rects(m, a, b); if (!rs.length || !pages[p - 1]) continue;
+        if (!done.has(p)) done.set(p, []);
+        const rs = once(rects(m, a, b), done.get(p), hl.c); if (!rs.length || !pages[p - 1]) continue;
         const [r, g, bb] = hex2rgb(hl.c);
         const X0 = Math.min(...rs.map(q => q[0])), Y0 = Math.min(...rs.map(q => q[1])), X1 = Math.max(...rs.map(q => q[2])), Y1 = Math.max(...rs.map(q => q[3]));
         const quads = [];
@@ -666,12 +784,13 @@
       let layer = div.querySelector(":scope>.mxhl-l");
       if (!layer) { layer = el("div", { class: "mxhl-l" }); div.append(layer); }
       layer.replaceChildren();
+      const done = [];
       for (const hl of live()) {
         const L = hl._loc && hl._loc.doc === doc ? hl._loc.r : (hl._loc = { doc, r: locate(T, hl) }).r;
         if (!L) continue;
         const [p0, a0] = where(T, L.a), [p1, b1] = where(T, L.b - 1);
         if (n < p0 || n > p1) continue;
-        for (const r of rects(m, n === p0 ? a0 : 0, n === p1 ? b1 + 1 : m.s.length)) {
+        for (const r of once(rects(m, n === p0 ? a0 : 0, n === p1 ? b1 + 1 : m.s.length), done, hl.c)) {
           const v = m.vp.convertToViewportRectangle(r);
           layer.append(el("i", { "data-id": hl.id, style: `background:${hl.c};opacity:${opOf(hl)};left:${Math.min(v[0], v[2]) / W * 100}%;top:${Math.min(v[1], v[3]) / H * 100}%;width:${Math.abs(v[2] - v[0]) / W * 100}%;height:${Math.abs(v[3] - v[1]) / H * 100}%` }));
         }
@@ -716,7 +835,7 @@
         const [a, b] = words(d.m.s, Math.min(d.a, d.b), Math.max(d.a, d.b) + 1);
         const q = d.m.s.slice(a, b).trim(); if (!q) return;
         const T = docText(opts.getDoc()), g = T.starts[d.n - 1];
-        st.items.push({ id: uid(), t: Date.now(), c: color, o: op, pg: d.n, q, pre: T.all.slice(Math.max(0, g + a - 40), g + a), suf: T.all.slice(g + b, g + b + 40) });
+        st.items.push({ id: uid(), t: Date.now(), c: color, o: op, pg: d.n, q, pre: whole(T.all.slice(Math.max(0, g + a - 40), g + a)), suf: whole(T.all.slice(g + b, g + b + 40)) });
         save(); paint(div, d.n); checkMissing();
       };
       // mouse e penna sul computer
@@ -776,7 +895,7 @@
               if (b <= a) continue;
               const raw = T.all.slice(a, b), q = raw.trim(); if (!q) continue;
               const a2 = a + raw.indexOf(q), b2 = a2 + q.length;
-              st.items.push({ id: uid(), t: Date.now(), c: hl.c, o: hl.o, pg: where(T, a2)[0], q, pre: T.all.slice(Math.max(0, a2 - 40), a2), suf: T.all.slice(b2, b2 + 40) });
+              st.items.push({ id: uid(), t: Date.now(), c: hl.c, o: hl.o, pg: where(T, a2)[0], q, pre: whole(T.all.slice(Math.max(0, a2 - 40), a2)), suf: whole(T.all.slice(b2, b2 + 40)) });
             }
           }
         }
@@ -1079,14 +1198,13 @@
         const f = inp.files[0]; if (!f) return;
         say("Leggo le evidenziazioni di " + f.name + "…", 3000);
         try {
-          const got = await readMarked(await f.arrayBuffer());
-          if (!got.length) return say("In questo PDF non ho trovato evidenziazioni sul testo. Se l'app le esporta come immagine non si possono leggere.", 5200);
           const doc = opts.getDoc(), T = docText(doc); await T.ready;
-          const have = new Set(live().map(x => skel(x.q).k + "|" + x.c));
+          const got = await readMarked(await f.arrayBuffer(), { doc, T });
+          if (!got.length) return say("In questo PDF non ho trovato evidenziazioni sul testo. Se l'app le esporta come immagine non si possono leggere.", 5200);
           // solo le evidenziazioni che si ritrovano nel PDF di MILKeX: il PDF del progetto è quello giusto
           const fit = got.filter(x => locate(T, x));
           if (!fit.length) return say("Nessuna evidenziazione corrisponde a questo documento: forse è il PDF di un altro progetto. Non ho importato niente.", 5600);
-          const add = fit.filter(x => !have.has(skel(x.q).k + "|" + x.c));
+          const add = fresh(T, live(), fit);
           st.items.push(...add); save(); repaint();
           if (adoptColors(fit)) { const cur = COLORS.find(([k]) => k === color) || COLORS[0]; color = cur[0]; localStorage.setItem("mx.hl.color", color); if (cur[2] > 0) { op = cur[2]; localStorage.setItem("mx.hl.op", String(op)); } refreshBar(); }
           const lost = got.length - fit.length, dup = fit.length - add.length;
@@ -1127,5 +1245,5 @@
     };
   }
 
-  window.MX_HL = { attach, readMarked, exportPdf, locate, docText, COLORS, _model: model, _skel: skel };
+  window.MX_HL = { attach, readMarked, fresh, _rects: rects, _once: once, exportPdf, locate, docText, COLORS, _model: model, _skel: skel };
 })();
