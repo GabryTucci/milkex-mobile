@@ -9,13 +9,13 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MILKeX Mobile">
 <title>MILKeX Mobile</title>
-<link rel="manifest" href="manifest.webmanifest?v=1.1.102"><link rel="apple-touch-icon" sizes="180x180" href="apple-icon-180.png?v=1.1.102"><link rel="icon" href="favicon.png?v=1.1.102">
+<link rel="manifest" href="manifest.webmanifest?v=1.1.103"><link rel="apple-touch-icon" sizes="180x180" href="apple-icon-180.png?v=1.1.103"><link rel="icon" href="favicon.png?v=1.1.103">
 <script>
 // in locale (anteprima dentro MILKeX) i file condivisi stanno nella cartella principale; su GitHub Pages accanto all'app
 window.ROOT = location.pathname.startsWith("/mobile/") ? "/" : "./";
 document.write('<link rel="stylesheet" href="' + ROOT + 'common.css">');
 </script>
-<link rel="stylesheet" href="app.css?v=1.1.102">
+<link rel="stylesheet" href="app.css?v=1.1.103">
 <meta name="referrer" content="no-referrer">
 </head>
 <body>
@@ -26,7 +26,8 @@ document.write('<link rel="stylesheet" href="' + ROOT + 'common.css">');
 <div id="logoTpl" hidden></div>
 <script>document.write('<script src="' + ROOT + 'milk-mascots.js"><\/script>');</script>
 <script>document.write('<script src="' + ROOT + 'icons.js"><\/script><script src="' + ROOT + 'vendor/pdfjs/pdf.min.js"><\/script>');</script>
-<script src="app.js?v=1.1.102"></script>
+<script>document.write('<script src="' + ROOT + 'milk-home3d.js"><\/script>');</script>
+<script src="app.js?v=1.1.103"></script>
 <script>document.write(['milk-veil.js','milk-bg.js','milk-pixel.js','milk-fight3d.js','milk-cow3d.js','milk-cow.js','milk-gui3d.js','milk-game.js','milk-tour.js','milk-scrub.js','milk-quiz.js','milk-hl.js','vendor/pdflib/pdf-lib.min.js'].map(f => '<script src="' + ROOT + f + '"><\/script>').join(''));</script>
 </body>
 </html>
