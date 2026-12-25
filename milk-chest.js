@@ -6,14 +6,15 @@
   if (window.MX_CHEST) return;
   const KEY = "milkex.chest", DEV = "milkex.chest.dev";
   const RAR = [
-    { n: "Comune", o: "1s", c: "#7f8aa3", back: 20 }, { n: "Rara", o: "2p", c: "#2f86d0", back: 45 },
-    { n: "Epica", o: "3d", c: "#8d55e8", back: 100 }, { n: "Leggendaria", o: "4f", c: "#e08a1c", back: 250 }];
+    { n: "Comune", o: "1s", c: "#7f8aa3", back: 8 }, { n: "Rara", o: "2p", c: "#2f86d0", back: 18 },
+    { n: "Epica", o: "3d", c: "#8d55e8", back: 40 }, { n: "Leggendaria", o: "4f", c: "#e08a1c", back: 120 }];
   // odds: probabilità di ogni rarità per ogni carta della cassa
   const BOXES = [
-    { id: "schr", n: "Scatola di Schrödinger", p: 80, k: 1, odds: [.70, .24, .05, .01], q: "Finché non la apri, il premio è in sovrapposizione." },
-    { id: "fara", n: "Cassa di Faraday", p: 180, k: 2, odds: [.40, .42, .15, .03], q: "Il campo elettrico resta fuori. La fortuna, si spera, dentro." },
-    { id: "plan", n: "Scrigno di Planck", p: 400, k: 2, odds: [0, .50, .38, .12], q: "«Un atto di disperazione»: così Max Planck descrisse la sua ipotesi dei quanti, in una lettera del 1931." },
-    { id: "oriz", n: "Cassa dell'orizzonte", p: 800, k: 3, odds: [0, .10, .60, .30], q: "Di solito da un buco nero non esce niente. Stavolta sì, e non è radiazione di Hawking." }];
+    { id: "schr", n: "Scatola di Schrödinger", p: 80, k: 1, odds: [.72, .235, .04, .005], q: "Finché non la apri, il premio è in sovrapposizione." },
+    { id: "fara", n: "Cassa di Faraday", p: 180, k: 2, odds: [.52, .37, .10, .01], q: "Il campo elettrico resta fuori. La fortuna, si spera, dentro." },
+    { id: "plan", n: "Scrigno di Planck", p: 400, k: 2, odds: [.22, .50, .25, .03], q: "«Un atto di disperazione»: così Max Planck descrisse la sua ipotesi dei quanti, in una lettera del 1931." },
+    { id: "oriz", n: "Cassa dell'orizzonte", p: 800, k: 3, odds: [0, .45, .47, .08], q: "Di solito da un buco nero non esce niente. Stavolta sì, e non è radiazione di Hawking." }];
+  const ATTESA = 3;   // giorni fra una leggendaria e la successiva, per ogni gioco: la collezione non si finisce in un pomeriggio, neanche con moltissimi muuoni
   const LAMPI = ["Collasso della funzione d'onda in corso", "Sommo su tutte le storie possibili", "Chiedo un parere al demone di Maxwell", "Approssimo la cassa con una sfera nel vuoto", "Trascuro l'attrito e la resistenza dell'aria", "Il gatto sta bene, tranquilli", "La risposta è 42, il premio non ancora", "Dimostrazione lasciata al lettore"];
 
   // ------------------------------------------------------------------ mantelli e cappelli della mucca
@@ -37,7 +38,7 @@
 
   // ------------------------------------------------------------------ premi
   // [id, spazio, rarità, nome, citazione o battuta, valore, effetto (solo abilità)]
-  const S = (k, ...c) => ({ k, c });
+  const S = k => ({ k });
   const GAMES = {
     night: { n: "Nightmare before the exam", s: { nave: "Navicelle", cielo: "Cieli", colpi: "Colpi", abil: "Abilità" }, i: [
       ["latta", "nave", 0, "Latta da laboratorio", "Costruita con tutti i fondi di ricerca disponibili. Si vede.", { h: ["#8d93a3", "#4a4f5e"], s: "#d5dae6", g: "213,218,230", a: "#5b6274", b: "#a9683c", f: "180,190,210" }],
@@ -45,10 +46,10 @@
       ["rover", "nave", 1, "Curiosity", "Nel 2013 il rover Curiosity si cantò «Tanti auguri» da solo, su Marte. Tu almeno hai un esame.", { h: ["#c9824e", "#6b3417"], s: "#ffd9ae", g: "255,170,100", a: "#8a3d1c", b: "#e6a868", f: "255,150,80" }],
       ["boltz", "nave", 2, "Entropia", "«S = k log W»: è incisa sulla tomba di Ludwig Boltzmann, a Vienna.", { h: ["#13756c", "#06312f"], s: "#7ff0dc", g: "110,240,215", a: "#0f8f80", b: "#c8f7e6", f: "90,240,200" }],
       ["luna", "nave", 3, "Quella non è una luna", "«That's no moon.» Infatti è lo scritto di Analisi 2.", { h: ["#d9b24a", "#4d3407"], s: "#fff0b0", g: "255,215,107", a: "#2b2340", b: "#2b2340", f: "255,225,120" }],
-      ["lavagna", "cielo", 0, "Lavagna", "«Quello che non so creare, non lo capisco.» Richard Feynman, sulla sua lavagna, 1988.", S("chalk", "#16352c", "#0a1d18", "#dff3e6")],
-      ["nebulosa", "cielo", 1, "Nebulosa", "«Siamo fatti di materia stellare.» Carl Sagan, Cosmos.", S("neb", "#1c0f3a", "#07040f", "#d0457a", "#4b6bff")],
-      ["fondo", "cielo", 2, "Radiazione di fondo", "Penzias e Wilson la scambiarono per un difetto dell'antenna, e diedero la colpa ai piccioni.", S("cmb", "#14204a", "#0a0d24", "#ff8a3c", "#4aa3ff")],
-      ["buco", "cielo", 3, "Orizzonte degli eventi", "«I buchi neri non hanno capelli.» John Wheeler. Mumù invece sì, e tiene il casco.", S("hole", "#120a1c", "#040208", "#ff9a3c", "#ffe2a6")],
+      ["lavagna", "cielo", 0, "Lavagna", "«Quello che non so creare, non lo capisco.» Richard Feynman, sulla sua lavagna, 1988.", S("lavagna")],
+      ["nebulosa", "cielo", 1, "Nebulosa", "«Siamo fatti di materia stellare.» Carl Sagan, Cosmos.", S("nebulosa")],
+      ["fondo", "cielo", 2, "Radiazione di fondo", "Penzias e Wilson la scambiarono per un difetto dell'antenna, e diedero la colpa ai piccioni.", S("fondo")],
+      ["buco", "cielo", 3, "Orizzonte degli eventi", "«I buchi neri non hanno capelli.» John Wheeler. Mumù invece sì, e tiene il casco.", S("buco")],
       ["gesso", "colpi", 0, "Gessi colorati", "Il rumore del gesso sulla lavagna fa più danni di una gaussiana.", { c: "#8fd3ff" }],
       ["gamma", "colpi", 1, "Fotoni", "«Ogni fotone interferisce solo con sé stesso.» Paul Dirac.", { c: "#ffe27a", g: "γ" }],
       ["muone", "colpi", 2, "Muoni", "«Chi l'ha ordinato?» Isidor Rabi, quando scoprirono il muone.", { c: "#d8b4ff", g: "μ" }],
@@ -63,10 +64,10 @@
       ["gatta", "mucca", 1, "Gatta di Schrödinger", "Schrödinger propose il gatto nel 1935 per far notare quanto fosse assurda l'idea. Adesso ha le orecchie.", cow("#d8d2e2", "#aaa2ba", "#f0ecf6", "#6d6480", "#8c82a3", "gatto")],
       ["maga", "mucca", 2, "Maga di Clarke", "«Ogni tecnologia sufficientemente avanzata è indistinguibile dalla magia.» Arthur C. Clarke.", cow("#f0e9ff", "#c9b9ef", "#ffffff", "#ffb648", "#4a34a0", "mago")],
       ["anti", "mucca", 3, "Antimimì", "Dirac trovò l'antimateria in una radice quadrata: E² = p²c² + m²c⁴ ha anche la soluzione con il meno.", cow("#2b2145", "#160f28", "#4a3a78", "#5ad0ff", "#ffe27a", "aureola")],
-      ["fenditure", "cielo", 1, "Due fenditure", "Per Feynman questo esperimento contiene «l'unico mistero» della meccanica quantistica.", S("wave", "#0d1c3a", "#060a18", "#6fb7ff", "#c4a8ff")],
-      ["gesso", "cielo", 0, "Aula vuota", "La dimostrazione è elegante, ma il margine è troppo stretto per contenerla. Firmato: Fermat.", S("chalk", "#26313d", "#10161d", "#e6eef6")],
-      ["bolle", "cielo", 2, "Camera a bolle", "Donald Glaser vinse il Nobel per questa. La storia che l'idea venne da un bicchiere di birra la smentì lui stesso.", S("bubble", "#10303a", "#05141b", "#bff3ff", "#ffb27a")],
-      ["sintesi", "cielo", 3, "Tramonto nello spazio di Hilbert", "«Dobbiamo sapere, sapremo.» David Hilbert, 1930. Le palme sono infinite, ma numerabili.", S("sun", "#2a0f4a", "#0b0420", "#ff5f8f", "#ffc65a")],
+      ["fenditure", "cielo", 1, "Due fenditure", "Per Feynman questo esperimento contiene «l'unico mistero» della meccanica quantistica.", S("fenditure")],
+      ["gesso", "cielo", 0, "Aula vuota", "La dimostrazione è elegante, ma il margine è troppo stretto per contenerla. Firmato: Fermat.", S("gesso")],
+      ["bolle", "cielo", 2, "Camera a bolle", "Donald Glaser vinse il Nobel per questa. La storia che l'idea venne da un bicchiere di birra la smentì lui stesso.", S("bolleq")],
+      ["sintesi", "cielo", 3, "Tramonto nello spazio di Hilbert", "«Dobbiamo sapere, sapremo.» David Hilbert, 1930. Le palme sono infinite, ma numerabili.", S("sintesi")],
       ["verde", "scia", 0, "Fosfori verdi", "Come un oscilloscopio lasciato acceso per tutto il fine settimana.", { c: ["#5fe39a"] }],
       ["latte", "scia", 1, "Via Lattea", "Galassia viene dal greco γάλα, latte. Era tutto scritto.", { c: ["#ffffff", "#ffe9c8"] }],
       ["ceren", "scia", 2, "Čerenkov", "Nell'acqua un elettrone può superare la luce. Il bagliore blu è la multa.", { c: ["#3fa9ff", "#8be0ff"] }],
@@ -82,10 +83,10 @@
       ["mercante", "mucca", 1, "Gentiluomo della Royal Society", "«Nullius in verba»: non fidarti della parola di nessuno. Motto della Royal Society.", only("cilindro")],
       ["dottora", "mucca", 2, "Laurea ad honorem", "Elena Cornaro Piscopia, Padova, 1678: la prima donna laureata al mondo. Si laureò in filosofia.", only("laurea")],
       ["stellare", "mucca", 3, "Regina delle galassie", "Vera Rubin vide che le stelle esterne delle galassie correvano troppo. Mancava della materia, e manca ancora.", cow("#2c2460", "#17123a", "#5a4cb0", "#ff8ac0", "#7fe0ff", "corona")],
-      ["aurora", "cielo", 0, "Aurora boreale", "Il nome «aurora boreale» di solito si attribuisce a Galileo, che però ne sbagliò la spiegazione.", S("aurora", "#07182e", "#0b2438", "#4fe3a1", "#8f7bff")],
-      ["pianeti", "cielo", 1, "Pianeti medicei", "«Eppur si muove.» Attribuita a Galileo Galilei, che forse non la disse mai.", S("orb", "#1a1236", "#0c0820", "#e0a65a", "#c4a8ff")],
-      ["van", "cielo", 2, "Notte stellata", "I vortici di Van Gogh hanno una statistica che ricorda la turbolenza di Kolmogorov. Lui non lo sapeva.", S("swirl", "#12255a", "#0a1433", "#ffd76a", "#7fb4ff")],
-      ["origine", "cielo", 3, "Primi tre minuti", "«Se vuoi fare una torta di mele da zero, devi prima inventare l'universo.» Carl Sagan.", S("neb", "#3a0f22", "#12040c", "#ffb14a", "#ff5f7f")],
+      ["aurora", "cielo", 0, "Aurora boreale", "Il nome «aurora boreale» di solito si attribuisce a Galileo, che però ne sbagliò la spiegazione.", S("aurora")],
+      ["pianeti", "cielo", 1, "Pianeti medicei", "«Eppur si muove.» Attribuita a Galileo Galilei, che forse non la disse mai.", S("pianeti")],
+      ["van", "cielo", 2, "Notte stellata", "I vortici di Van Gogh hanno una statistica che ricorda la turbolenza di Kolmogorov. Lui non lo sapeva.", S("van")],
+      ["origine", "cielo", 3, "Primi tre minuti", "«Se vuoi fare una torta di mele da zero, devi prima inventare l'universo.» Carl Sagan.", S("origine")],
       ["rame", "tocco", 0, "Sali di rame", "Alla fiamma il rame è verde. Alla prova orale anche tu.", { c: ["#3fd19a", "#8ff0c4", "#1f9d8f"] }],
       ["oro", "tocco", 1, "Pietra filosofale", "Newton scrisse di alchimia circa un milione di parole. Oro ottenuto: zero.", { c: ["#ffd36b", "#fff0b8", "#e8a52c"] }],
       ["simboli", "tocco", 2, "Pioggia di formule", "«La matematica è l'arte di dare lo stesso nome a cose diverse.» Henri Poincaré.", { c: ["#b18cff", "#ff9a4c", "#7fd8ff"], g: "∫∂Σπ∇ħψ∞" }],
@@ -100,10 +101,10 @@
       ["marte", "manto", 1, "Polvere di Marte", "La gravità lì è il 38% della nostra: i tuoi calci volanti sarebbero epici.", { fur: ["#e59a6b", "#a95a34"], spots: ["#7a2d18", "#ffd9ae"] }],
       ["vetro", "manto", 2, "Vetro all'uranio", "Sotto la luce ultravioletta brilla di verde. Si usava per i servizi da tavola.", { fur: ["#c8f57a", "#7fb52e"], spots: ["#2f7a3a", "#f3ffd0"] }],
       ["aurea", "manto", 3, "Sezione aurea", "φ = (1 + √5)/2 ≈ 1,618. Anche il gancio destro segue la spirale.", { fur: ["#ffd765", "#c98a17"], spots: ["#7a4e0c", "#fff4c4"] }],
-      ["cern", "arena", 0, "Tunnel a 100 metri di profondità", "Nel 2009 l'LHC si fermò, e fra i sospettati finì un uccello con un pezzo di pane.", { ...S("grid", "#12233f", "#0a1222", "#5ab4ff", "#ef7d3a"), f: ["#3c4a66", "#2a354c", "#5ab4ff"] }],
-      ["trinita", "arena", 1, "Deserto del New Mexico, 1945", "«Sono diventato Morte, il distruttore di mondi.» Oppenheimer, citando la Bhagavadgītā.", { ...S("sun", "#3a1430", "#1a0812", "#ff6a3c", "#ffd36b"), f: ["#8a5a3c", "#6e452d", "#ffb36b"] }],
-      ["matrice", "arena", 2, "Dentro la matrice", "«Il cucchiaio non esiste.» L'autovalore invece sì, ed è reale perché la matrice è hermitiana.", { ...S("rain", "#04140c", "#020805", "#4dff9a", "#b8ffd6"), f: ["#0f3a24", "#0a2818", "#4dff9a"] }],
-      ["disco", "arena", 3, "Disco di accrescimento", "Spettatori al sicuro oltre 3 raggi di Schwarzschild, l'orbita stabile più interna. Gli altri firmino la liberatoria.", { ...S("hole", "#1b0d26", "#07030c", "#ff9a3c", "#ffe2a6"), f: ["#3a2350", "#291739", "#ff9a3c"] }],
+      ["cern", "arena", 0, "Tunnel a 100 metri di profondità", "Nel 2009 l'LHC si fermò, e fra i sospettati finì un uccello con un pezzo di pane.", { ...S("cern"), f: ["#3c4a66", "#2a354c", "#5ab4ff"] }],
+      ["trinita", "arena", 1, "Deserto del New Mexico, 1945", "«Sono diventato Morte, il distruttore di mondi.» Oppenheimer, citando la Bhagavadgītā.", { ...S("trinita"), f: ["#8a5a3c", "#6e452d", "#ffb36b"] }],
+      ["matrice", "arena", 2, "Dentro la matrice", "«Il cucchiaio non esiste.» L'autovalore invece sì, ed è reale perché la matrice è hermitiana.", { ...S("matrice"), f: ["#0f3a24", "#0a2818", "#4dff9a"] }],
+      ["disco", "arena", 3, "Disco di accrescimento", "Spettatori al sicuro oltre 3 raggi di Schwarzschild, l'orbita stabile più interna. Gli altri firmino la liberatoria.", { ...S("disco"), f: ["#3a2350", "#291739", "#ff9a3c"] }],
       ["acido", "colpi", 0, "Cartina di tornasole", "Rossa negli acidi, blu nelle basi, viola quando non hai studiato.", { c: "#ff7ab8" }],
       ["tesla", "colpi", 1, "Plasma freddo", "«Il presente è loro, il futuro è mio.» Attribuita a Nikola Tesla.", { c: "#6fe8ff" }],
       ["higgs", "colpi", 2, "Campo di Higgs", "Previsto nel 1964, trovato nel 2012: il pacco più in ritardo della fisica.", { c: "#ffe27a" }],
@@ -121,10 +122,10 @@
       ["grafene", "scacch", 1, "Grafene", "Geim e Novoselov lo isolarono con lo scotch. Nobel 2010: tenete da parte il nastro adesivo.", ["#cfd6df", "#66727f"]],
       ["rame", "scacch", 2, "Rame e verderame", "Cu, dal latino cuprum: il metallo di Cipro. E di chi aspetta l'ossidazione.", ["#f3cda6", "#3f8f82"]],
       ["fourier", "scacch", 3, "Spazio di Fourier", "Alta frequenza sulle case, bassa in classifica.", ["#f7d6ff", "#7d4fc9"]],
-      ["biblio", "cielo", 0, "Dimostrazioni alla lavagna", "«Nessuno potrà cacciarci dal paradiso che Cantor ha creato per noi.» David Hilbert, 1926.", S("chalk", "#1f3a33", "#0e1f1b", "#dff3e6")],
-      ["reticolo", "cielo", 1, "Reticolo cristallino", "Dorothy Hodgkin leggeva le molecole dalle ombre dei raggi X. Tu prova a leggere tre mosse avanti.", S("hex", "#1b2a4a", "#0c1428", "#8fc4ff", "#ef7d3a")],
-      ["deepb", "cielo", 2, "Deep Blue, 1997", "Kasparov perse la sesta partita in diciannove mosse. La macchina non festeggiò.", S("rain", "#071a3a", "#030a1a", "#6fb7ff", "#cfe6ff")],
-      ["orizz", "cielo", 3, "Singolarità in h8", "«Dio non gioca a dadi.» Albert Einstein. A scacchi con Emanuel Lasker, invece, ci parlava volentieri.", S("hole", "#1a1030", "#080414", "#b98cff", "#ffd9a8")],
+      ["biblio", "cielo", 0, "Dimostrazioni alla lavagna", "«Nessuno potrà cacciarci dal paradiso che Cantor ha creato per noi.» David Hilbert, 1926.", S("biblio")],
+      ["reticolo", "cielo", 1, "Reticolo cristallino", "Dorothy Hodgkin leggeva le molecole dalle ombre dei raggi X. Tu prova a leggere tre mosse avanti.", S("reticolo")],
+      ["deepb", "cielo", 2, "Deep Blue, 1997", "Kasparov perse la sesta partita in diciannove mosse. La macchina non festeggiò.", S("deepb")],
+      ["orizz", "cielo", 3, "Singolarità in h8", "«Dio non gioca a dadi.» Albert Einstein. A scacchi con Emanuel Lasker, invece, ci parlava volentieri.", S("orizz")],
       ["quanto", "abil", 0, "Fluttuazione del vuoto", "ΔE·Δt ≳ ħ/2: si può prendere in prestito, se si restituisce in fretta.", 0, "Contro i bot cominci con un quanto in più."],
       ["quinta", "abil", 1, "Quinta dimensione", "Kaluza ne aggiunse una nel 1921 per unire gravità ed elettromagnetismo. A te basta un pulsante.", 0, "Contro i bot hai una quinta abilità, scelta a caso."],
       ["fotoel", "abil", 2, "Effetto fotoelettrico", "Il Nobel di Einstein è per questo, non per la relatività.", 0, "Contro i bot cominci con due quanti in più."],
@@ -138,14 +139,43 @@
       ["party", "mucca", 1, "Festa gaussiana", "Il 68% degli invitati arriva entro una deviazione standard dall'orario.", only("gauss")],
       ["chimica", "mucca", 2, "Regina dei due Nobel", "Marie Curie ne vinse uno in fisica e uno in chimica. I suoi quaderni sono ancora radioattivi.", cow("#dcffe9", "#9fdcb8", "#f4fff8", "#2fbf7a", "#4a4f6a", "corona")],
       ["saturna", "mucca", 3, "Signora degli anelli", "Galileo disegnò Saturno con due orecchie. Huygens capì che era un anello: uno per domarli tutti.", cow("#ffe6b8", "#d9ae6a", "#fff6df", "#b8642c", "#7a5cc9", "saturno")],
-      ["alveare", "cielo", 0, "Esagoni", "Che l'alveare sia la tassellatura più economica lo dimostrò Thomas Hales solo nel 1999. Le api lo sapevano.", S("hex", "#4a2f0c", "#241505", "#ffc65a", "#ffe9b8")],
-      ["bolle", "cielo", 1, "Brodo primordiale", "Miller e Urey, 1953: metano, ammoniaca, scintille e una settimana di pazienza.", S("bubble", "#0f3b3a", "#061c1f", "#9ff0dc", "#ffcf7a")],
-      ["spirale", "cielo", 2, "Reazione oscillante", "Belousov non riuscì a pubblicarla: gli risposero che era impossibile. Oscillava lo stesso.", S("swirl", "#3a1240", "#170618", "#ff9a5c", "#ff6fae")],
-      ["cosmo", "cielo", 3, "Laboratorio cosmico", "«La dose fa il veleno», secondo Paracelso. Qui la dose è una galassia.", S("neb", "#0d2a4a", "#04101f", "#4fd9c4", "#b06bff")],
+      ["alveare", "cielo", 0, "Esagoni", "Che l'alveare sia la tassellatura più economica lo dimostrò Thomas Hales solo nel 1999. Le api lo sapevano.", S("alveare")],
+      ["bolle", "cielo", 1, "Brodo primordiale", "Miller e Urey, 1953: metano, ammoniaca, scintille e una settimana di pazienza.", S("brodo")],
+      ["spirale", "cielo", 2, "Reazione oscillante", "Belousov non riuscì a pubblicarla: gli risposero che era impossibile. Oscillava lo stesso.", S("spirale")],
+      ["cosmo", "cielo", 3, "Laboratorio cosmico", "«La dose fa il veleno», secondo Paracelso. Qui la dose è una galassia.", S("cosmo")],
       ["mossa", "abil", 0, "Cifra significativa in più", "Non serve a niente, finché il professore non la conta.", 0, "Una mossa in più in ogni livello, esami esclusi."],
       ["taratura", "abil", 1, "Strumenti tarati", "Errare è umano, stimare l'errore è scientifico.", 0, "Il punteggio di ogni livello vale il 10% in più, esami esclusi."],
       ["due", "abil", 2, "Eccesso di reagente", "Il limitante è sempre l'altro. O la pazienza.", 0, "Due mosse in più in ogni livello, esami esclusi."],
       ["enzima", "abil", 3, "Enzima perfetto", "La catalasi trasforma milioni di molecole al secondo. E non chiede il rimborso spese.", 0, "Una mossa in più in ogni livello e il catalizzatore ne aggiunge 5 invece di 3, esami esclusi."]] },
+    mondi: { n: "Mimì e Mumù nel Muultiverso", s: { mucca: "Mimì", mumu: "Mumù", cielo: "Cieli", scia: "Polvere di salto", abil: "Abilità" }, i: [
+      ["cometa", "mucca", 0, "Chioma di cometa", "La coda di una cometa non le sta dietro: punta sempre lontano dal Sole.", cow("#e4f6ff", "#aecfe4", "#ffffff", "#3fa7d8", "#2c4f8f")],
+      ["pesca", "mucca", 0, "Stato fondamentale", "L'energia più bassa possibile. Dopo pranzo, anche la sua.", cow("#ffe9d6", "#e2bfa0", "#fff8f0", "#e8785a", "#8a4a6a")],
+      ["cicogna", "mucca", 1, "Gatta di Everett", "In un ramo ha fatto cadere il vaso. In un altro pure.", cow("#e9e4f2", "#b9b0ca", "#faf8ff", "#4a4460", "#ef9a5a", "gatto")],
+      ["cappel", "mucca", 1, "Campana di probabilità", "Quasi sempre vicino alla media, ogni tanto chissà dove.", only("gauss")],
+      ["neon", "mucca", 1, "Insegna al neon", "Il neon puro brilla rosso arancio. Gli altri colori sono di altri gas.", cow("#2a1438", "#150820", "#4a2660", "#ff6a3c", "#ff9ad0")],
+      ["dirac", "mucca", 2, "Mare di Dirac", "Per spiegare l'antimateria Dirac riempì il vuoto di elettroni. Tutto pieno.", cow("#d2ecff", "#86b4e0", "#f2faff", "#1f4fb0", "#28c0b8", "elica")],
+      ["strega3", "mucca", 2, "Azione spettrale", "«Spukhafte Fernwirkung»: così Einstein chiamava l'entanglement, in una lettera a Born.", cow("#ece2ff", "#b7a2ea", "#fcf9ff", "#7dd86a", "#4a34a0", "mago")],
+      ["bosone", "mucca", 3, "Rottura di simmetria", "2012, CERN: il bosone di Higgs, cercato per quasi mezzo secolo.", cow("#fff3cc", "#e6c566", "#fffdf0", "#d0457a", "#5a35b4", "corona")],
+      ["psi4", "mucca", 3, "Funzione d'onda universale", "Un solo stato per tutto quanto, e nessuno fuori a guardarlo.", cow("#1c1440", "#0c0822", "#40308a", "#7fe8ff", "#ff9ae0", "aureola")],
+      ["luna", "mumu", 0, "Polvere di Luna", "Sa di polvere da sparo, dissero gli astronauti. Lei dice di fieno.", cow("#dcdce4", "#a4a4b4", "#f6f6fa", "#8a8a9c", "#54546a")],
+      ["ruggine", "mumu", 0, "Ossido di ferro", "Marte è rosso perché è arrugginito.", cow("#f2c8a4", "#c48c64", "#ffe6d0", "#b04a26", "#6a2c22")],
+      ["antenna", "mumu", 1, "Piccoli omini verdi", "LGM-1: così Jocelyn Bell e Hewish annotarono per scherzo la prima pulsar, nel 1967.", cow("#dcf6c8", "#a4cc88", "#f4ffe8", "#4aa83a", "#2c5a4a", "elica")],
+      ["giove", "mumu", 1, "Grande Macchia Rossa", "Una tempesta più larga della Terra. Dura da secoli e adesso si sta restringendo.", cow("#f4dcc0", "#cda882", "#fff2e2", "#c8502c", "#a8784c")],
+      ["cappello", "mumu", 1, "Galassia Sombrero", "M104. Di profilo sembra proprio un cappello, da qui il nome.", only("cilindro")],
+      ["anelli", "mumu", 2, "Divisione di Cassini", "Il vuoto fra gli anelli di Saturno che Giovanni Cassini vide nel 1675.", cow("#f8e6b8", "#d0b070", "#fffae4", "#b88a3c", "#6a5a8a", "saturno")],
+      ["leavitt", "mumu", 2, "Le candele di Leavitt", "Henrietta Leavitt trovò come misurare le distanze: dal ritmo con cui certe stelle pulsano.", cow("#e2e6ff", "#a6aee0", "#fafbff", "#ffc24a", "#3a3f8a", "laurea")],
+      ["nana", "mumu", 3, "Nana bianca", "Un cucchiaino pesa tonnellate. Non dirglielo.", cow("#f2fbff", "#b4d6f0", "#ffffff", "#8fd8ff", "#c4b0ff", "aureola")],
+      ["buconero", "mumu", 3, "Orizzonte degli eventi", "Quello che succede oltre l'orizzonte resta oltre l'orizzonte.", cow("#1a1220", "#08050c", "#42304a", "#ff9a3c", "#ffd98a", "corona")],
+      ["ambre", "cielo", 0, "Alba su un altro ramo", "Uguale alla nostra, tranne un dettaglio. Buona fortuna a trovarlo.", S("ambre")],
+      ["schiuma", "cielo", 1, "Schiuma quantistica", "Alla scala di Planck lo spazio potrebbe ribollire. L'idea è di Wheeler.", S("schiuma")],
+      ["rete", "cielo", 1, "Ponte di Einstein-Rosen", "1935: due universi, o due punti lontani, cuciti insieme sulla carta.", S("rete")],
+      ["fossile", "cielo", 2, "Radiazione fossile", "Penzias e Wilson ripulirono l'antenna dai piccioni. Il rumore restava: era il Big Bang.", S("fossile")],
+      ["divora", "cielo", 3, "Buco nero al tramonto", "Di sera è più romantico, di mattina uguale.", S("divora")],
+      ["blu", "scia", 0, "Luce Čerenkov", "Il lampo blu di chi, nell'acqua, va più veloce della luce nell'acqua.", { c: ["#5ab4ff", "#c8f0ff"] }],
+      ["oro", "scia", 1, "Oro di stelle", "Buona parte dell'oro nacque dallo scontro di stelle di neutroni.", { c: ["#ffd35c", "#fff0b0"] }],
+      ["prisma3", "scia", 3, "Prisma di Newton", "Sette colori, dicono, perché le note erano sette.", { c: ["#ff5f6d", "#ffb347", "#5fe39a", "#5ab4ff", "#a57bff"] }],
+      ["guida", "abil", 1, "Relatore gentile", "Risponde alle mail. Entro la settimana. Una specie rara.", 0, "Il primo aiuto di ogni livello è già aperto."],
+      ["resto", "abil", 2, "Interessi composti", "«L'ottava meraviglia del mondo»: la frase gira col nome di Einstein, ma nessuno sa dove l'abbia detta.", 0, "Ogni livello finito rende il 20% di muuoni in più."]] },
     surv: { n: "Muurvivor", s: { mucca: "Mucche", notte: "Notti", colpi: "Raggio laser", abil: "Abilità" }, i: [
       ["camice", "mucca", 0, "Assegnista di ricerca", "Contratto annuale, rinnovabile. Come le ondate.", Object.assign(cow("#fbf7ef", "#e7dccb", "#fffdf8", "#f0884a", "#7b4fd6", "occhiali"), { coat: "#ffffff", coat2: "#c3cbe0" })],
       ["mimetica", "mucca", 0, "Mimetica gaussiana", "Si nasconde benissimo entro una deviazione standard.", Object.assign(cow("#dfe8cf", "#b3c19a", "#f4f8ea", "#6f8f4a", "#3f5a34"), { coat: "#6f8f4a", coat2: "#3f5a34" })],
@@ -197,10 +227,10 @@
       ["dj", "mucca", 1, "Onde stazionarie", "Chladni faceva ballare la sabbia sulle lastre con un archetto. Napoleone pagò per capire perché.", only("cuffie")],
       ["geiger", "mucca", 2, "Verde Geiger", "Tic. Tic tic. Tictictictic. Meglio fare un passo indietro.", cow("#d9ff9a", "#9acb4a", "#f4ffd9", "#4f8f1f", "#26402a", "occhiali")],
       ["relat", "mucca", 3, "Spostamento verso il blu", "Se la vedi così ti sta venendo incontro. A 0,3 c.", cow("#bfe0ff", "#7fb0ea", "#eaf5ff", "#2f5fd0", "#ffffff", "saturno")],
-      ["fresnel", "cielo", 0, "Macchia di Poisson", "Poisson la calcolò per dimostrare che Fresnel aveva torto. Arago la cercò, e c'era.", S("wave", "#1a1440", "#0a0820", "#c4a8ff", "#ff9a4c")],
-      ["curvo", "cielo", 1, "Spazio-tempo curvo", "«Lo spazio-tempo dice alla materia come muoversi, la materia dice allo spazio-tempo come curvarsi.» John Wheeler.", S("grid", "#0e2036", "#060d18", "#6fd0ff", "#ffb36b")],
-      ["polo", "cielo", 2, "Polo Sud, IceCube", "Un chilometro cubo di ghiaccio per prendere particelle che non vogliono farsi prendere.", S("aurora", "#0a1a3a", "#0a2a3c", "#5ff0c0", "#5a8bff")],
-      ["inflaz", "cielo", 3, "Inflazione cosmica", "Da più piccolo di un protone a un pompelmo in 10⁻³² secondi. Poi si lamentano dei prezzi.", S("cmb", "#2a1040", "#0c0418", "#ffb14a", "#b06bff")],
+      ["fresnel", "cielo", 0, "Macchia di Poisson", "Poisson la calcolò per dimostrare che Fresnel aveva torto. Arago la cercò, e c'era.", S("fresnel")],
+      ["curvo", "cielo", 1, "Spazio-tempo curvo", "«Lo spazio-tempo dice alla materia come muoversi, la materia dice allo spazio-tempo come curvarsi.» John Wheeler.", S("curvo")],
+      ["polo", "cielo", 2, "Polo Sud, IceCube", "Un chilometro cubo di ghiaccio per prendere particelle che non vogliono farsi prendere.", S("polo")],
+      ["inflaz", "cielo", 3, "Inflazione cosmica", "Da più piccolo di un protone a un pompelmo in 10⁻³² secondi. Poi si lamentano dei prezzi.", S("inflaz")],
       ["ambra", "raggio", 0, "Ambra", "Elettrone viene da ἤλεκτρον, ambra. Tutto cominciò con uno straccio e della resina.", { c: "#ffb02e" }],
       ["viola", "raggio", 1, "Ultravioletto", "La catastrofe era solo per la fisica classica.", { c: "#a45cff" }],
       ["laser", "raggio", 2, "Laser a rubino", "All'inizio lo chiamavano «una soluzione in cerca di un problema». Theodore Maiman, 1960.", { c: "#ff3f5f" }],
@@ -210,6 +240,112 @@
       ["raffica", "abil", 2, "Cannone a doppio decadimento", "Un nucleo, due elettroni, forse zero neutrini. Lo stiamo ancora cercando.", 0, "Il cannone all'uranio spara due raggi gamma per volta."],
       ["fionda", "abil", 3, "Fionda gravitazionale", "Voyager 2 l'ha usata con Giove, Saturno, Urano e Nettuno. L'allineamento torna ogni 175 anni circa.", 0, "Mumù va molto più veloce quando la lanci."]] }
   };
+  // seconda serie: solo aspetto, nessun vantaggio in partita
+  const sv = (coat, coat2, ...k) => Object.assign(cow(...k), { coat, coat2 }), ar = (f, k) => ({ ...S(k), f });
+  const ALTRI = {
+    night: [
+      ["cartone", "nave", 0, "Modellino di cartone", "In scala 1:1. Quella che si è rimpicciolita è la scadenza.", { h: ["#b08a5a", "#6e5232"], s: "#ecd3a8", g: "230,200,150", a: "#8a6a40", b: "#f3e3c4", f: "255,190,110" }],
+      ["voyager", "nave", 1, "Voyager", "Partita nel 1977 con un disco d'oro a bordo. Non ha ancora trovato un giradischi.", { h: ["#dfe3ea", "#7e8796"], s: "#ffffff", g: "255,226,150", a: "#c79a3a", b: "#4a5568", f: "200,225,255" }],
+      ["vela", "nave", 2, "Vela solare", "La luce spinge. Poco, ma non si stanca mai: il contrario di te a mezzanotte.", { h: ["#f2d8ff", "#8a5ac0"], s: "#ffffff", g: "230,190,255", a: "#ffcf6a", b: "#ff9ad0", f: "255,230,170" }],
+      ["curvat", "nave", 3, "Motore a curvatura", "Miguel Alcubierre, 1994: si sposta lo spazio, non la nave. Manca solo l'energia negativa.", { h: ["#1b2f6e", "#070d26"], s: "#7fe8ff", g: "110,220,255", a: "#4a7dff", b: "#c8f4ff", f: "120,200,255" }],
+      ["vento", "cielo", 1, "Vento solare", "Un milione di tonnellate al secondo circa, e il Sole non se ne accorge.", S("vento")],
+      ["ligo", "cielo", 2, "Onde gravitazionali", "Settembre 2015: due buchi neri si fondono e LIGO sente lo spazio tremare per la prima volta.", S("ligo")],
+      ["termica", "cielo", 3, "Morte termica", "Fra moltissimo tempo non succederà più niente. Come il sabato sera prima dello scritto.", S("termica")],
+      ["raggix", "colpi", 2, "Raggi X", "Röntgen li provò sulla mano di sua moglie Anna. Lei non ne fu entusiasta.", { c: "#9dffd0", g: "X" }],
+      ["cosmici", "colpi", 3, "Particella Oh-My-God", "Utah, 1991: una sola particella con l'energia di una palla lanciata forte. Il nome è quello vero.", { c: "#ff6fb0", g: "Ω" }]],
+    flappy: [
+      ["seppia", "mucca", 0, "Vecchia fotografia", "Congresso Solvay, 1927. Lei è in seconda fila, dietro a Dirac. Forse.", cow("#e8d5b0", "#bfa377", "#f8ebd0", "#8a6238", "#5a3d22")],
+      ["laguna", "mucca", 1, "Onda di probabilità", "Un po' qui, un po' là, soprattutto a mensa.", cow("#d8fbff", "#9fd4e0", "#f4feff", "#1f9db0", "#2f5fd0")],
+      ["pilota", "mucca", 2, "Onda pilota", "De Broglie e Bohm: la particella sa dove andare perché l'onda la guida. Il casco è per sicurezza.", cow("#fff0d8", "#dcc094", "#fffaf0", "#d0457a", "#2f86d0", "elica")],
+      ["vuoto", "mucca", 3, "Regina del falso vuoto", "Sembra stabile. È quello che dicono tutti i minimi locali.", cow("#3a1030", "#1c0618", "#7a2a60", "#ffd35c", "#ff6f9f", "corona")],
+      ["reticoli", "cielo", 1, "Reticolo di Bravais", "Nello spazio ce ne sono quattordici. Impararli tutti è un'altra storia.", S("reticoli")],
+      ["condens", "cielo", 2, "Condensato", "Bose e Einstein, 1925; il primo gas, 1995. Settant'anni per far raffreddare la minestra.", S("condens")],
+      ["matriv", "cielo", 3, "Meccanica delle matrici", "Heisenberg la scrisse a Helgoland, dov'era scappato dal raffreddore da fieno.", S("matriv")],
+      ["tramonto", "scia", 2, "Diffusione di Rayleigh", "Va come 1/λ⁴: per questo il cielo è blu e il tramonto è rosso.", { c: ["#ff7a5c", "#ffb27a", "#5ab4ff"] }],
+      ["interf", "scia", 3, "Frange d'interferenza", "Chiaro, scuro, chiaro, scuro: due strade percorse insieme.", { c: ["#ffffff", "#7a4fd0", "#ffffff", "#7a4fd0", "#ffffff"] }]],
+    sid: [
+      ["papiro", "mucca", 0, "Papiro di Rhind", "Trentasei secoli fa si risolvevano già frazioni. Si copiava già, anche: lo firmò uno scriba.", cow("#f0dcae", "#c9ac70", "#fff2d2", "#a8662a", "#5a4a2a")],
+      ["maiolica", "mucca", 1, "Maiolica di Isfahan", "Piastrelle quasi aperiodiche, cinque secoli prima di Penrose.", cow("#e6f8ff", "#a9d2e4", "#ffffff", "#1f7fc0", "#d9a02c")],
+      ["alcubo", "mucca", 2, "Astrologa di corte", "Keplero scriveva oroscopi per arrotondare. Gli stipendi della ricerca, già allora.", cow("#eee2ff", "#bda6e6", "#faf6ff", "#ffb648", "#33308a", "mago")],
+      ["hypatia", "mucca", 3, "Cattedra di Alessandria", "Ipazia insegnava matematica e astronomia, e la gente veniva da lontano per ascoltarla.", cow("#fff6dc", "#e0c98e", "#fffdf4", "#c89a2c", "#8a2f5a", "laurea")],
+      ["comete", "cielo", 1, "Ritorno di Halley", "Halley ne previde il ritorno e non fece in tempo a vederlo. La prossima è nel 2061.", S("comete")],
+      ["prospett", "cielo", 2, "Prospettiva centrale", "Brunelleschi la dimostrò a Firenze con uno specchio e un buco in una tavoletta.", S("prospett")],
+      ["sfere", "cielo", 3, "Musica delle sfere", "Per i pitagorici i pianeti suonavano. Nel vuoto nessuno può smentirli.", S("sfere")],
+      ["vapore", "tocco", 2, "Sbuffi di vapore", "Sadi Carnot aveva ventott'anni quando capì che cosa può fare una macchina termica, e che cosa no.", { c: ["#ffffff", "#d8e6f0", "#ffcf9a"], g: "°" }],
+      ["dadi", "tocco", 3, "Dadi del cavaliere", "Il cavaliere de Méré perdeva ai dadi e scrisse a Pascal. Nacque la probabilità.", { c: ["#ffffff", "#ff8a5c", "#ffd36b", "#8fd8ff"], g: "⚀⚁⚂⚃⚄⚅" }]],
+    fight: [
+      ["creta", "manto", 0, "Creta da scultura", "Deformazione plastica: dopo il primo gancio non si torna indietro.", { fur: ["#d8b49a", "#a07a60"], spots: ["#8a4f38", "#f0dccb"] }],
+      ["oceano", "manto", 1, "Fossa delle Marianne", "Undici chilometri d'acqua sopra la testa: più di mille atmosfere. Un pugno è niente.", { fur: ["#7fb8d8", "#3f7a9e"], spots: ["#123a5a", "#bff0ff"] }],
+      ["magma", "manto", 2, "Basalto e lava", "Fuori fredda, dentro milleduecento gradi.", { fur: ["#6a4a48", "#3a2224"], spots: ["#ff6a2c", "#ffc65a"] }],
+      ["opale", "manto", 3, "Opale nobile", "I colori non sono un pigmento: è luce che si piega fra sferette di silice.", { fur: ["#f4f0ff", "#b8c8e8"], spots: ["#ff9ad0", "#7fe8d8"] }],
+      ["padova", "arena", 1, "Teatro anatomico", "Padova, fine Cinquecento: posti in piedi, ottima visuale, spettacolo non per tutti.", ar(["#6a4a2c", "#4e351f", "#d9a566"], "padova")],
+      ["aurorak", "arena", 2, "Stazione polare", "Meno ottanta, sei mesi di notte. Il pubblico tifa per scaldarsi.", ar(["#c8dcec", "#9fbcd4", "#5ff0c0"], "aurorak")],
+      ["fluttua", "arena", 3, "Schiuma quantistica", "Wheeler immaginava che lo spazio, da vicinissimo, ribollisse. Attenta a dove metti gli zoccoli.", ar(["#3a2a66", "#281c4a", "#8fd8ff"], "fluttua")],
+      ["entrop", "colpi", 2, "Entropia crescente", "Ogni colpo aumenta il disordine dell'universo. Soprattutto della tua avversaria.", { c: "#b8ff5f" }],
+      ["fissione", "colpi", 3, "Reazione a catena", "Chicago, 1942: la prima controllata fu sotto le tribune di uno stadio.", { c: "#ff8a2c" }]],
+    chess: [
+      ["terracotta", "pezzi", 0, "Terracotta", "Cotta a novecento gradi. Le tue aperture, un po' meno.", [{ f: "#f3c9a4", d: "#cf9468", s: "#4a2412", a: "#9a3f1c", b: "#a85a34" }, { f: "#8a3f28", d: "#642a1a", s: "#260d06", a: "#ffd9a8", b: "#f0b48a" }]],
+      ["giada", "pezzi", 1, "Giada e corallo", "Uno è un silicato, l'altro l'ha costruito un animale. Pari e patta.", [{ f: "#ffe2d6", d: "#f0b09a", s: "#5a1f14", a: "#d0452f", b: "#e07a5f" }, { f: "#2f7a5c", d: "#1d553f", s: "#08241a", a: "#d8ffe6", b: "#a8e8c4" }]],
+      ["turing", "pezzi", 2, "Macchina di Turing", "Alan Turing scrisse un programma per gli scacchi prima che ci fosse un computer capace di eseguirlo. Lo eseguì lui, a mano.", [{ f: "#d8ffd0", d: "#9ad68c", s: "#0f3310", a: "#1f8a2c", b: "#4aa84a" }, { f: "#1c2a20", d: "#101a14", s: "#030805", a: "#6fff8a", b: "#4dd96a" }]],
+      ["nebul", "pezzi", 3, "Stelle e materia oscura", "Gli scuri sono cinque volte più numerosi, secondo le ultime misure. Sulla scacchiera, per fortuna, sedici.", [{ f: "#fff4c8", d: "#ffc96a", s: "#5a2c04", a: "#ff7a3c", b: "#ff9a4c" }, { f: "#3a1f6e", d: "#22104a", s: "#0a0420", a: "#c4a8ff", b: "#ff8ad8" }]],
+      ["ardesia", "scacch", 1, "Ardesia", "Metamorfica: era fango, poi la pressione. Capita anche in finale di partita.", ["#c4ccd8", "#4a5870"]],
+      ["ametista", "scacch", 2, "Ametista", "Quarzo con un po' di ferro. I greci la credevano un rimedio contro la sbornia.", ["#eadcff", "#6a3fae"]],
+      ["escher", "cielo", 1, "Piano iperbolico", "Coxeter spiegò la geometria a Escher, che disse di non averci capito niente. Poi la disegnò.", S("escher")],
+      ["zugzw", "cielo", 2, "Teorema di Zermelo", "1913: in un gioco come gli scacchi, uno dei due può vincere sempre, oppure entrambi pattano. Quale, non si sa.", S("zugzw")],
+      ["mosaico", "cielo", 3, "Partita immortale", "Londra, 1851: Anderssen sacrificò quasi tutto e vinse. Bilancio energetico discutibile.", S("mosaico")]],
+    muule: [
+      ["petri", "oggetti", 0, "Capsule di Petri", "Julius Petri aggiunse un coperchio di vetro. A volte la scienza è questo.", { o: "#1f2b26", b: '<circle cx="50" cy="50" r="46" fill="#e4f6e6" stroke="#7fb08a" stroke-width="4"/><circle cx="50" cy="50" r="40" fill="none" stroke="#ffffff" stroke-width="3"/>' }],
+      ["francob", "oggetti", 1, "Francobolli", "«Tutta la scienza è o fisica o collezione di francobolli.» Attribuita a Rutherford, che poi vinse il Nobel per la chimica.", { o: "#2a1d3a", b: '<rect x="6" y="6" width="88" height="88" fill="#fff8ea" stroke="#d08a5c" stroke-width="5" stroke-dasharray="7 5"/>' }],
+      ["benzol", "oggetti", 2, "Anelli aromatici", "Sei atomi di carbonio in cerchio, e gli elettroni di tutti.", { o: "#12283a", b: '<path d="M50 3l41 23.500v47L50 97 9 73.500v-47z" fill="#c8ecff" stroke="#2f86d0" stroke-width="5"/>' }],
+      ["reliquie", "oggetti", 3, "Gocce d'ambra", "Resina di decine di milioni di anni fa. Dentro, ogni tanto, una zanzara con cattive idee.", { o: "#4a2204", b: '<path d="M50 3C78 22 95 42 95 62C95 84 75 97 50 97S5 84 5 62C5 42 22 22 50 3z" fill="#ffb93c" stroke="#a85a0c" stroke-width="5"/><ellipse cx="34" cy="50" rx="7" ry="14" transform="rotate(28 34 50)" fill="#fff" opacity=".55"/>' }],
+      ["cobaltina", "mucca", 1, "Indicatore di umidità", "Il cloruro di cobalto è blu all'asciutto e rosa quando piove. Come lei.", cow("#dfe9ff", "#a8b9ea", "#f6f9ff", "#ff8ab0", "#2f4fc0")],
+      ["alchim", "mucca", 2, "Vapori di iodio", "Dal solido al gas senza passare dal liquido. Viola, e molto scenografico.", cow("#efdcff", "#b996dc", "#fbf4ff", "#a03fd0", "#4a1f6e", "mago")],
+      ["ossidiana", "mucca", 3, "Ossidiana", "Vetro di vulcano: si raffreddò troppo in fretta per diventare cristallo.", cow("#262032", "#120e1a", "#5a4f70", "#ff9a4c", "#7fe0d0", "aureola")],
+      ["cristall", "cielo", 2, "Quasicristalli", "Dan Shechtman li vide nel 1982 e gli dissero di ristudiare il manuale. Nobel 2011.", S("cristall")],
+      ["vita", "cielo", 3, "Fumarole abissali", "Buio, trecento gradi, zolfo. C'è chi pensa che la vita sia cominciata così.", S("vita")]],
+    surv: [
+      ["tuta", "mucca", 0, "Turno in laboratorio", "Occhiali, camice, capelli raccolti. Il cartello lo dice da sempre.", sv("#8fc4e8", "#4a86b0", "#fbf7ef", "#e7dccb", "#fffdf8", "#4aa3d8", "#5a6b7a", "occhiali")],
+      ["gaussm", "mucca", 1, "Coda della distribuzione", "Oltre tre sigma: quasi nessuno ci arriva, e chi ci arriva fa rumore.", sv("#ef7d3a", "#a8481a", "#fff0e0", "#dcc0a0", "#fffaf4", "#ef7d3a", "#2f6fd0", "gauss")],
+      ["elettr", "mucca", 2, "Gabbia di Faraday", "I fulmini fuori, lei dentro, con la merenda.", sv("#5a6b8a", "#ffd35c", "#e4ecff", "#a9b9dc", "#fafcff", "#5fd8ff", "#3a4a8a", "elica")],
+      ["corona2", "mucca", 3, "Sovrana dell'infinito", "Cantor dimostrò che alcuni infiniti sono più grandi di altri. Le ondate, per esempio.", sv("#a01f3a", "#ffd35c", "#fff4d8", "#dcc07a", "#fffdf2", "#d0457a", "#c98a17", "corona")],
+      ["anello", "mucca", 3, "Toro topologico", "Per un topologo una tazza e una ciambella sono la stessa cosa. Lei è un'altra specie di toro.", sv("#1f8f8a", "#ffb648", "#dffcf6", "#9fd8cc", "#f6fffc", "#ff8a4c", "#1f6f6a", "saturno")],
+      ["infrar", "colpi", 1, "Infrarosso", "William Herschel lo trovò nel 1800 con un termometro messo appena oltre il rosso.", { c: "#ff5a4a" }],
+      ["smerald", "colpi", 2, "Laser verde", "532 nanometri: di solito è un infrarosso a cui hanno raddoppiato la frequenza.", { c: "#5fff8a" }],
+      ["maser", "colpi", 2, "Maser", "Il fratello maggiore del laser: microonde invece della luce, sette anni prima.", { c: "#ff9af0" }],
+      ["assiale", "colpi", 3, "Getto relativistico", "Alcuni buchi neri sparano materia quasi alla velocità della luce. Tu hai lo stesso piano.", { c: "#bfa0ff" }]],
+    kart: [
+      ["ruggine", "livrea", 0, "Ossido di ferro", "4 Fe + 3 O₂ → 2 Fe₂O₃. Il meccanico la chiama ruggine.", { k: ["#a8542c", "#e8c49a", "#5a2a14"] }],
+      ["zebra", "livrea", 1, "Strisce di Turing", "Turing spiegò con due equazioni come nascono le macchie degli animali.", { k: ["#f4f4f8", "#1d1a26", "#ff8a4c"] }],
+      ["bario", "livrea", 2, "Saggio alla fiamma", "Verde bario, rosso litio, giallo sodio: la chimica fa anche i fuochi d'artificio.", { k: ["#3fae6a", "#ffe27a", "#d6323f"] }],
+      ["vuotok", "livrea", 3, "Nero assoluto", "Certi strati di nanotubi assorbono oltre il 99,9% della luce. Parcheggiala con attenzione.", { k: ["#0a0810", "#3a3450", "#7f6fff"] }],
+      ["polare", "mucca", 1, "Collaudo in galleria del vento", "Consideriamo una mucca sferica. Poi misuriamola davvero.", { f: "#eef7ff", s1: "#5ab4ff", s2: "#33507a", coat: "#5ab4ff", coat2: "#ffffff", hat: "elica" }],
+      ["felina", "mucca", 2, "Gatto che cade", "Atterra sempre in piedi, e conserva pure il momento angolare. È stato pubblicato.", { f: "#ffe6c8", s1: "#e08a3c", s2: "#7a4a22", coat: "#7a4a22", coat2: "#ffcf8a", hat: "gatto" }],
+      ["zarina", "mucca", 3, "Prima al traguardo", "Emmy Noether: a ogni simmetria una legge di conservazione. A ogni curva, un sorpasso.", { f: "#2b2145", s1: "#7fe0ff", s2: "#ffd35c", coat: "#2f5fd0", coat2: "#ffd35c", hat: "corona" }],
+      ["foglia", "scia", 2, "Fluorescenza", "Assorbe un colore, ne restituisce un altro. La differenza la tiene per sé.", { c: "#8dff5a" }],
+      ["quasar", "scia", 3, "Quasar", "Così luminosi che li scambiarono per stelle. Stavano a miliardi di anni luce.", { c: "#c8a8ff" }]],
+    lab: [
+      ["biscotto", "mucca", 0, "Moto browniano", "Einstein lo spiegò nel 1905. Quello del biscotto nel latte resta da studiare.", cow("#f0d9b8", "#c4a578", "#fff0d8", "#7a4a2a", "#b8743c")],
+      ["ottica", "mucca", 1, "Angolo di Brewster", "A quell'angolo il riflesso è tutto polarizzato. E gli occhiali da sole servono a qualcosa.", cow("#fff4e6", "#dcc8ac", "#fffdf8", "#2fa8a0", "#e0567a", "occhiali")],
+      ["tesla2", "mucca", 2, "Corrente alternata", "Un po' va, un po' torna, cinquanta volte al secondo.", cow("#e8f0ff", "#aebfe6", "#fafcff", "#ffd13c", "#3f4fd0", "cuffie")],
+      ["bosonica", "mucca", 3, "Sua Eccellenza il gravitone", "Previsto, cercato, mai visto. Riceve solo su appuntamento.", cow("#1b2a3a", "#0c141e", "#3f6080", "#7fffd8", "#ffb04c", "cilindro")],
+      ["pendolo", "cielo", 1, "Pendolo di Foucault", "Parigi, 1851: «Siete invitati a veder girare la Terra».", S("pendolo")],
+      ["tokamak", "cielo", 2, "Dentro il tokamak", "Plasma a oltre cento milioni di gradi, tenuto fermo da un campo magnetico e da molta pazienza.", S("tokamak")],
+      ["strighe", "cielo", 3, "Undici dimensioni", "Quattro le vediamo, le altre sarebbero arrotolate. Cercale dietro il divano.", S("strighe")],
+      ["fosforo", "raggio", 2, "Fosforescenza", "Continua a brillare anche quando hai spento la luce. Come le domande sbagliate dell'orale.", { c: "#7dffb0" }],
+      ["hawking", "raggio", 3, "Radiazione di Hawking", "Anche i buchi neri evaporano, con molta calma.", { c: "#ffd9a0" }]] };
+  for (const g in ALTRI) GAMES[g].i.push(...ALTRI[g]);
+  // a che cosa serve ogni tipo di oggetto: si legge nella collezione e sulla carta appena trovata
+  const SERVE = { night: { nave: "Cambia la tua navicella", cielo: "Cambia lo sfondo della partita", colpi: "Cambia il colore dei tuoi colpi" },
+    flappy: { mucca: "Cambia l'aspetto di Mimì", cielo: "Cambia lo sfondo del volo", scia: "Cambia la scia che Mimì lascia dietro" },
+    sid: { mucca: "Cambia l'aspetto della mucca", cielo: "Cambia il cielo sopra di lei", tocco: "Cambia le scintille quando tocchi" },
+    fight: { manto: "Cambia il mantello della tua mucca", arena: "Cambia l'arena dei combattimenti", colpi: "Cambia il colore dei tuoi colpi" },
+    chess: { pezzi: "Cambia i pezzi", scacch: "Cambia le caselle della scacchiera", cielo: "Cambia lo sfondo intorno alla scacchiera" },
+    mondi: { mucca: "Cambia l'aspetto di Mimì", mumu: "Cambia l'aspetto di Mumù", cielo: "Cambia il cielo di tutti gli universi", scia: "Cambia il colore della polvere quando salti" },
+    muule: { oggetti: "Cambia la forma degli oggetti da combinare", mucca: "Cambia l'aspetto di Mimì e Mumù", cielo: "Cambia lo sfondo dei livelli" },
+    surv: { mucca: "Cambia l'aspetto della tua mucca", notte: "Cambia i colori della notte", colpi: "Cambia il colore del raggio laser" },
+    kart: { livrea: "Cambia i colori del kart", mucca: "Cambia casco e tuta", scia: "Cambia la scia delle derapate", pista: "Aggiunge una pista da scegliere prima della gara" },
+    lab: { mucca: "Cambia l'aspetto di Mimì e Mumù", cielo: "Cambia lo sfondo del laboratorio", raggio: "Cambia il colore di raggi e scie" } };
+  const serve = (g, s) => s === "abil" ? "Ti aiuta in partita: conta solo quella in uso" : SERVE[g][s];
   for (const g in GAMES) GAMES[g].i = GAMES[g].i.map(([id, s, r, n, q, v, e]) => ({ g, id, s, r, n, q, v, e })), GAMES[g].by = Object.fromEntries(GAMES[g].i.map(x => [x.id, x]));
 
   // ------------------------------------------------------------------ salvataggio
@@ -221,7 +357,7 @@
   let D = null, at = 0, ver = 0, raw = null;
   function data() { const t = performance.now(); if (D && t - at < 800) return D; at = t; const s = ls.get(KEY); if (D && s === raw) return D; raw = s; D = parse(s) || { v: 1, g: {} }; ver++; return D; }
   // sempre lo stesso oggetto, mai una copia: chi lo tiene in mano mentre altri lo rileggono deve scrivere su quello che poi si salva
-  const game = g => { const d = data(), x = d.g[g] || (d.g[g] = {}), z = { e: {}, s: {}, o: {}, q: {}, qa: 0, f: "", d: 0 }; for (const k in z) if (x[k] == null) x[k] = z[k]; return x; };
+  const game = g => { const d = data(), x = d.g[g] || (d.g[g] = {}), z = { e: {}, s: {}, o: {}, q: {}, qa: 0, f: "", d: 0, l: 0 }; for (const k in z) if (x[k] == null) x[k] = z[k]; return x; };
   let syT = 0;
   function save() { raw = JSON.stringify(D); at = performance.now(); ver++; ls.set(KEY, raw); clearTimeout(syT); syT = setTimeout(() => { if (window.MX_SYNC) window.MX_SYNC(); }, 5000); }
   const START = 100;   // regalo di benvenuto, uguale su ogni dispositivo
@@ -232,7 +368,7 @@
   function merge(a, b) {
     const A = parse(a), B = parse(b); if (!B) return a; if (!A) return b; const M = { v: 1, g: {} }, mx = (p, q) => { const o = {}; for (const k of [...new Set([...Object.keys(p || {}), ...Object.keys(q || {})])].sort()) o[k] = Math.max(+(p || {})[k] || 0, +(q || {})[k] || 0); return o; };
     for (const g of [...new Set([...Object.keys(A.g), ...Object.keys(B.g)])].sort()) { const p = A.g[g] || {}, q = B.g[g] || {}, w = (q.qa || 0) > (p.qa || 0) ? q : p;
-      M.g[g] = { e: mx(p.e, q.e), s: mx(p.s, q.s), o: mx(p.o, q.o), q: w.q || {}, qa: w.qa || 0, f: (p.f || "") > (q.f || "") ? p.f : q.f || "", d: Math.min(p.d || 0, q.d || 0) }; }
+      M.g[g] = { e: mx(p.e, q.e), s: mx(p.s, q.s), o: mx(p.o, q.o), q: w.q || {}, qa: w.qa || 0, f: (p.f || "") > (q.f || "") ? p.f : q.f || "", d: Math.min(p.d || 0, q.d || 0), l: Math.max(p.l || 0, q.l || 0) }; }
     return JSON.stringify(M);
   }
   const eq = (g, s) => { const x = data().g[g], id = x && x.q && x.q[s]; return id && GAMES[g] && x.o && x.o[id] ? GAMES[g].by[id] || null : null; };
@@ -246,14 +382,20 @@
   const FC = new Map();
   function fit(g, base) { const v = val(g, "mucca"); if (!v) return base || null; const c = FC.get(g); if (c && c.v === v && c.b === base) return c.f; const f = Object.assign({}, base, v); if (v.kxHat) { f.head = null; f.headBack = null; } FC.set(g, { v, b: base, f }); return f; }
 
+  // giorni che mancano alla prossima leggendaria possibile (0: può già uscire), e probabilità vere di una cassa in questo momento
+  const oggi = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+  const attesa = g => { const x = game(g), o = oggi(); if (x.l > o) x.l = o; return x.l ? Math.max(0, ATTESA - (o - x.l)) : 0; };
+  const odds = (g, B) => attesa(g) ? [B.odds[0], B.odds[1], B.odds[2] + B.odds[3], 0] : B.odds;
   function roll(g, B) {
     const x = game(g), L = GAMES[g].i, out = [], had = i => x.o[i.id] || out.some(o => o.it === i); let any = false;
     for (let c = 0; c < B.k; c++) {
       let u = Math.random(), r = 0; for (; r < 3; r++) { if (u < B.odds[r]) break; u -= B.odds[r]; }
+      if (r === 3) { if (attesa(g)) r = 2; else x.l = oggi(); }
       const news = L.filter(i => !had(i)); let P = L.filter(i => i.r === r && !out.some(o => o.it === i));
-      // dopo tre casse senza niente di nuovo, la prossima carta è nuova di sicuro
-      if ((x.d || 0) >= 3 && !any && news.length) { const m = Math.min(...news.map(i => Math.abs(i.r - r))); P = news.filter(i => Math.abs(i.r - r) === m); }
-      if (!P.length) P = L.filter(i => !out.some(o => o.it === i));
+      // dopo sei casse senza niente di nuovo, la prossima carta è nuova di sicuro: mai una leggendaria, quella va trovata
+      const news3 = news.filter(i => i.r < 3); if (r < 3 && (x.d || 0) >= 6 && !any && news3.length) { const m = Math.min(...news3.map(i => Math.abs(i.r - r))); P = news3.filter(i => Math.abs(i.r - r) === m); }
+      if (r === 3 && P.some(i => !had(i))) P = P.filter(i => !had(i));   // una leggendaria non esce doppia finché ne manca un'altra
+      if (!P.length) P = L.filter(i => i.r < 3 && !out.some(o => o.it === i));
       const it = P[Math.random() * P.length | 0], nw = !had(it); any = any || nw; out.push({ it, nw, back: nw ? 0 : RAR[it.r].back });
     }
     x.d = any ? 0 : (x.d || 0) + 1; const k = dev();
@@ -261,42 +403,13 @@
     return out.sort((p, q) => p.it.r - q.it.r);   // la più rara per ultima
   }
 
-  // ------------------------------------------------------------------ sfondi: un solo pittore per tutti i giochi
-  function sky(c, W, H, v, sd = 7) {
-    let s = sd; const R = () => (s = (s * 16807 + 11) % 2147483647) / 2147483647, [a, b, x, y = x] = v.c, m = Math.min(W, H), M = Math.max(W, H), rgba = (h, o) => `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},${o})`;
-    c.save(); c.globalAlpha = 1; const g = c.createLinearGradient(0, 0, W * .2, H); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, W, H); c.lineCap = c.lineJoin = "round";
-    const stars = (n, o = .8) => { for (let i = 0; i < n; i++) { c.fillStyle = `rgba(255,255,255,${(.2 + R() * o).toFixed(2)})`; const r = .4 + R() * 1.1; c.fillRect(R() * W, R() * H, r, r); } };
-    const blob = (px, py, r, h, o) => { const q = c.createRadialGradient(px, py, 0, px, py, r); q.addColorStop(0, rgba(h, o)); q.addColorStop(1, rgba(h, 0)); c.fillStyle = q; c.fillRect(px - r, py - r, 2 * r, 2 * r); }, N = Math.min(260, W * H / 3500 | 0);
-    switch (v.k) {
-      case "chalk": { const F = ["∮ B·dl = μ₀I", "e^{iπ} + 1 = 0", "∇²ψ = −k²ψ", "ΔxΔp ≥ ħ/2", "F = ma", "∫ e^{−x²}dx = √π", "PV = nRT", "Σ 1/n² = π²/6", "det(A − λI) = 0", "G_{μν} = 8πT_{μν}", "S = k log W", "ds² = −c²dt² + dx²"].map(q => q.replace(/[{}]/g, "").replace("e^iπ", "eⁱᵖ").replace("e^−x²", "exp(−x²)").replace("eⁱᵖ", "exp(iπ)").replace("_μν", "μν").replace("_μν", "μν"));
-        for (let i = 0; i < 7; i++) { c.save(); c.translate(R() * W, R() * H); c.rotate(-.5 + R()); c.fillStyle = rgba(x, .03); c.fillRect(-M * .25, -m * .05, M * .5, m * .1); c.restore(); }   // passate di cancellino
-        const z = Math.max(9, Math.min(26, m / 22)), rows = Math.max(3, H / (z * 3.6) | 0); c.font = `italic ${z}px "Latin Modern",Georgia,serif`; c.fillStyle = rgba(x, .3); for (let r = 0, i = sd % 5; r < rows; r++) for (let k = R() * z * 5; k < W; k += z * (12 + R() * 6)) { c.save(); c.translate(k, (r + .5 + R() * .4) * H / rows); c.rotate(-.06 + R() * .12); c.fillText(F[i++ % F.length], 0, 0); c.restore(); } break; }
-      case "neb": for (let i = 0; i < 9; i++) blob(W * (.1 + R() * .8), H * (.05 + R() * .8), M * (.14 + R() * .24), i % 2 ? x : y, .13 + R() * .16); stars(N); for (let i = 0; i < 5; i++) { const px = R() * W, py = R() * H; blob(px, py, m * .03, "#ffffff", .6); } break;
-      case "cmb": for (let i = 0; i < 240; i++) blob(R() * W, R() * H, m * (.02 + R() * .075), R() < .5 ? x : y, .12 + R() * .2); break;
-      case "hole": { stars(N * 1.4 | 0); const px = W * .68, py = H * .34, r = m * .17; blob(px, py, r * 4.2, x, .3); c.save(); c.translate(px, py); c.rotate(-.22);
-        for (let i = 0; i < 26; i++) { const u = i / 25; c.strokeStyle = rgba(u < .4 ? y : x, .5 * (1 - u) + .06); c.lineWidth = r * .07; c.beginPath(); c.ellipse(0, 0, r * (1.25 + u * 1.5), r * (.2 + u * .3), 0, 0, 6.283); c.stroke(); }
-        c.fillStyle = "#020104"; c.beginPath(); c.arc(0, 0, r, 0, 6.283); c.fill(); c.strokeStyle = rgba(y, .9); c.lineWidth = r * .06; c.beginPath(); c.arc(0, 0, r * 1.06, 0, 6.283); c.stroke(); c.strokeStyle = rgba(x, .35); c.lineWidth = r * .2; c.beginPath(); c.arc(0, 0, r * 1.18, 0, 6.283); c.stroke();
-        for (let i = 0; i < 12; i++) { const u = i / 11; c.strokeStyle = rgba(u < .4 ? y : x, .75 * (1 - u) + .08); c.lineWidth = r * .07; c.beginPath(); c.ellipse(0, 0, r * (1.25 + u * 1.5), r * (.2 + u * .3), 0, .12, 3.02); c.stroke(); } c.restore(); break; }
-      case "grid": { stars(N / 2 | 0, .5); const px = W * .62, py = H * .55, n = 26, q = M * 1.3 / n, f = (i, j) => { const gx = i * q - M * .15, gy = j * q * .62 - H * .1, dx = gx - px, dy = (gy - py) * 1.5, d = Math.hypot(dx, dy), k = m * m * .05 / (d * d / 12 + m * m * .035) * .25; return [gx - dx * k * .5, gy + k * m * .32]; }; c.lineWidth = Math.max(.6, m / 700);
-        for (let h = 0; h < 2; h++) for (let i = 0; i <= n; i++) { c.strokeStyle = rgba(h ? x : y, h ? .34 : .22); c.beginPath(); for (let j = 0; j <= n * 2; j++) { const [u, w] = h ? f(j / 2, i) : f(i, j / 2); j ? c.lineTo(u, w) : c.moveTo(u, w); } c.stroke(); } blob(px, py + m * .02, m * .16, y, .5); break; }
-      case "aurora": stars(N); for (let l = 0; l < 4; l++) { const y0 = H * (.12 + l * .1), h = H * (.3 + R() * .18), p = R() * 6; for (let i = 0; i < W; i += 3) { const u = i / W, yy = y0 + Math.sin(u * 5 + p) * H * .07 + Math.sin(u * 13 + p) * H * .025, o = .09 * (.55 + .45 * Math.sin(u * 21 + p * 2)) * Math.sin(Math.min(1, u * 3 + .2) * 1.57), q = c.createLinearGradient(0, yy, 0, yy + h); q.addColorStop(0, rgba(l % 2 ? y : x, 0)); q.addColorStop(.25, rgba(l % 2 ? y : x, o * 2)); q.addColorStop(1, rgba(y, 0)); c.fillStyle = q; c.fillRect(i, yy, 3.4, h); } } break;
-      case "orb": stars(N); for (const [px, py, r, k] of [[.8, .24, .17, x], [.2, .16, .045, y], [.33, .36, .028, x], [.56, .1, .02, "#ffffff"], [.1, .5, .034, y]]) { const X = px * W, Y = py * H, q = r * m; const e = c.createRadialGradient(X - q * .4, Y - q * .4, q * .1, X, Y, q); e.addColorStop(0, "#fff6e0"); e.addColorStop(.35, k); e.addColorStop(1, a); c.fillStyle = e; c.beginPath(); c.arc(X, Y, q, 0, 6.283); c.fill();
-        if (r > .1) { c.save(); c.beginPath(); c.arc(X, Y, q, 0, 6.283); c.clip(); for (let i = -4; i < 5; i++) { c.fillStyle = rgba(i % 2 ? "#7a3d1c" : "#fff0d0", .16); c.fillRect(X - q, Y + i * q * .22, 2 * q, q * .13); } c.restore(); } } break;
-      case "swirl": for (let i = 0; i < 7; i++) { const X = W * (.08 + R() * .84), Y = H * (.06 + R() * .7), r = m * (.06 + R() * .11), h = i % 2 ? x : y; blob(X, Y, r * 1.5, h, .4); for (let k = 0; k < 9; k++) { c.strokeStyle = rgba(k % 3 ? h : "#ffffff", .32 - k * .022); c.lineWidth = m * .006; c.setLineDash([m * .035, m * .018]); c.beginPath(); c.arc(X, Y, r * (.35 + k * .2), R() * 6, R() * 6 + 4.6); c.stroke(); } } c.setLineDash([]); for (let k = 0; k < 26; k++) { c.strokeStyle = rgba(k % 2 ? y : "#ffffff", .1); c.lineWidth = m * .007; c.beginPath(); const y0 = R() * H; for (let i = 0; i <= 20; i++) { const u = i / 20; c.lineTo(u * W, y0 + Math.sin(u * 8 + k) * H * .035); } c.stroke(); } break;
-      case "sun": { stars(N / 2 | 0); const X = W * .62, Y = H * .4, r = m * .24, hz = H * .62; blob(X, Y, r * 2.4, x, .35); const q = c.createLinearGradient(0, Y - r, 0, Y + r); q.addColorStop(0, y); q.addColorStop(1, x); c.save(); c.beginPath(); c.arc(X, Y, r, 0, 6.283); c.clip(); c.fillStyle = q; for (let i = 0; i < 20; i++) { const u = i / 20; c.fillRect(X - r, Y - r + u * 2 * r, 2 * r, r * .1 * (u < .45 ? 1.1 : 1.12 - u * .75)); } c.restore();
-        const e = c.createLinearGradient(0, hz, 0, H); e.addColorStop(0, b); e.addColorStop(1, a); c.fillStyle = e; c.fillRect(0, hz, W, H - hz); c.strokeStyle = rgba(x, .5); c.lineWidth = Math.max(.7, m / 500); for (let i = 0; i < 10; i++) { const u = i / 10, yy = hz + (H - hz) * u * u; c.beginPath(); c.moveTo(0, yy); c.lineTo(W, yy); c.stroke(); } for (let i = -14; i <= 14; i++) { c.beginPath(); c.moveTo(W / 2 + i * W * .045, hz); c.lineTo(W / 2 + i * W * .22, H); c.stroke(); } break; }
-      case "rain": { const z = Math.max(8, Math.min(20, m / 30)), G = "01ψ∂∫λπ+−×=√Σħ"; c.font = `${z}px "Geist Mono",monospace`; c.textAlign = "center"; for (let i = z; i < W; i += z * 1.25) { const y0 = R() * H * 1.2 - H * .2, n = 6 + R() * 18 | 0; for (let k = 0; k < n; k++) { c.fillStyle = k === n - 1 ? rgba(y, .75) : rgba(x, .06 + .34 * k / n); c.fillText(G[R() * G.length | 0], i, y0 + k * z * 1.15); } } break; }
-      case "wave": { const P = [[W * .36, -H * .02], [W * .64, -H * .02]], st = Math.max(5, m / 34); c.lineWidth = Math.max(1, st * .3); for (const [i, p] of P.entries()) for (let r = st; r < M * 1.25; r += st) { c.strokeStyle = rgba(i ? y : x, Math.max(.03, .34 - r / M * .3)); c.beginPath(); c.arc(p[0], p[1], r, 0, 3.1416); c.stroke(); } for (let i = 0; i < 9; i++) blob(W * (.5 + (i - 4) * .115), H, m * .12, i % 2 ? x : y, .5 * Math.exp(-((i - 4) ** 2) / 8)); break; }
-      case "hex": { const r = Math.max(9, m / 13), h = r * Math.sqrt(3); for (let j = -1; j * h * .5 < H + h; j++) for (let i = -1; i * r * 3 < W + r * 3; i++) { const X = i * r * 3 + (j & 1 ? r * 1.5 : 0), Y = j * h * .5, o = R(); c.beginPath(); for (let k = 0; k < 6; k++) c.lineTo(X + r * .94 * Math.cos(k * 1.0472), Y + r * .94 * Math.sin(k * 1.0472)); c.closePath(); if (o > .82) { c.fillStyle = rgba(o > .93 ? y : x, .16); c.fill(); } c.strokeStyle = rgba(x, .1 + o * .16); c.lineWidth = Math.max(.7, r / 22); c.stroke(); if (o > .5) { c.fillStyle = rgba(y, .35); c.beginPath(); c.arc(X + r * .94, Y, r * .07, 0, 6.283); c.fill(); } } break; }
-      case "bubble": for (let i = 0; i < 26; i++) { let X = R() * W, Y = R() * H, t = R() * 6.28, k = (R() - .5) * .16, l = m * .016; c.fillStyle = rgba(i % 3 ? x : y, .5); for (let j = 0; j < 110; j++) { X += Math.cos(t) * l; Y += Math.sin(t) * l; t += k; k *= 1.018; l *= .985; c.beginPath(); c.arc(X, Y, Math.max(.45, m / 620), 0, 6.283); c.fill(); } } for (let i = 0; i < 30; i++) { const X = R() * W, Y = R() * H, r = m * (.006 + R() * .022); c.strokeStyle = rgba(x, .28); c.lineWidth = 1; c.beginPath(); c.arc(X, Y, r, 0, 6.283); c.stroke(); } break;
-    }
-    c.restore();
-  }
+  // ------------------------------------------------------------------ sfondi: le scene stanno in milk-cieli.js; p è il lato di un pixel, se il gioco lo decide da sé
+  function sky(c, W, H, v, p) { if (!window.MX_CIELI || !window.MX_CIELI.paint(c, W, H, v.k, { p })) { c.fillStyle = "#120a22"; c.fillRect(0, 0, W, H); } }
   // tela di sfondo per i giochi fatti di elementi HTML: sta dietro a tutto e si ridisegna solo quando cambia qualcosa
   function backdrop(host, g, o = {}) {
     let cv = null, key = "";
     const go = () => { const v = val(g, o.slot || "cielo"); if (!v) { if (cv) { cv.remove(); cv = null; } key = ""; host.classList.remove("mxcsky"); return; }
-      const W = host.clientWidth, H = host.clientHeight; if (!W || !H) return; const k = [W, H, v.k, v.c].join(); if (!cv) { cv = document.createElement("canvas"); cv.className = "mxcbg " + (o.cls || ""); cv.setAttribute("aria-hidden", "true"); host.prepend(cv); } host.classList.add("mxcsky"); if (k === key && cv.isConnected) return; if (!cv.isConnected) host.prepend(cv); key = k;
+      const W = host.clientWidth, H = host.clientHeight; if (!W || !H) return; const k = [W, H, v.k].join(); if (!cv) { cv = document.createElement("canvas"); cv.className = "mxcbg " + (o.cls || ""); cv.setAttribute("aria-hidden", "true"); host.prepend(cv); } host.classList.add("mxcsky"); if (k === key && cv.isConnected) return; if (!cv.isConnected) host.prepend(cv); key = k;
       const d = Math.min(1.5, devicePixelRatio || 1); cv.width = W * d; cv.height = H * d; const c = cv.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); sky(c, W, H, v); };
     on(g, go); addEventListener("resize", () => { if (cv) requestAnimationFrame(go); }); return go;
   }
@@ -307,15 +420,16 @@
   // ------------------------------------------------------------------ anteprime
   const art = {};   // ogni gioco può disegnare le sue anteprime: art[gioco](tela 2D, premio, lato) → true se l'ha fatto
   const POSE = { p: 0, walk: 0, crouch: 0, lie: 0, graze: 0, chew: 0, closed: 0, moo: 0 };
-  const GLY = { matricola: "+400", merito: "+10%", appunti: "7 · q", lode: "30 L", ripasso: "5 s", plastica: "×1,4", fortuna: "P(A)", doppio: "4 ♥", zero: "½ħω", sottile: "r → 0", larghi: "L²", mondi: "|Ψ⟩", mente: "×1,5", insonne: "∫ dt", bagno: "90 s", giganti: "+10%", scaldo: "Q", spinta: "Δp", rigen: "+5/s", fenice: "γ", quanto: "+ħω", quinta: "5 D", fotoel: "+2ħω", unific: "∀x", mossa: "+1", taratura: "±σ", due: "+2", enzima: "+5", borsa: "×1,5", lungo: "τ", raffica: "2 γ", fionda: "Δv", kfluido: "η = 0", kinerzia: "I = mr²", kquanti: "5 ħω", kadiab: "×1,3", kgluone: "g g" };
+  const GLY = { matricola: "+400", merito: "+10%", appunti: "7 · q", lode: "30 L", ripasso: "5 s", plastica: "×1,4", fortuna: "P(A)", doppio: "4 ♥", zero: "½ħω", sottile: "r → 0", larghi: "L²", mondi: "|Ψ⟩", mente: "×1,5", insonne: "∫ dt", bagno: "90 s", giganti: "+10%", scaldo: "Q", spinta: "Δp", rigen: "+5/s", fenice: "γ", quanto: "+ħω", quinta: "5 D", fotoel: "+2ħω", unific: "∀x", mossa: "+1", taratura: "±σ", due: "+2", enzima: "+5", borsa: "×1,5", lungo: "τ", raffica: "2 γ", fionda: "Δv", kfluido: "η = 0", kinerzia: "I = mr²", kquanti: "5 ħω", kadiab: "×1,3", kgluone: "g g", guida: "1° ↗", resto: "eˣ" };
   const ARCO = ["#ff5f6d", "#ffb347", "#ffe66b", "#5fe39a", "#5ab4ff", "#a57bff"];
   function preview(cv, it) {
     const s = 88, d = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = s * d; const c = cv.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); c.save(); c.beginPath(); c.roundRect(0, 0, s, s, 16); c.clip();
     const v = it.v, col = RAR[it.r].c; let done = false;
-    if (it.s === "cielo" || it.s === "arena") { sky(c, s, s, v, 21); if (v.f) { c.fillStyle = v.f[0]; c.fillRect(0, s * .78, s, s * .22); c.fillStyle = v.f[1]; for (let i = 0; i < 6; i += 2) c.fillRect(i * s / 6, s * .78, s / 6, s * .11), c.fillRect((i + 1) * s / 6, s * .89, s / 6, s * .11); c.fillStyle = v.f[2]; c.fillRect(0, s * .775, s, 1.5); } done = true; }
+    if (it.s === "cielo" || it.s === "arena") { sky(c, s, s, v, 1); if (v.f) { c.fillStyle = v.f[0]; c.fillRect(0, s * .78, s, s * .22); c.fillStyle = v.f[1]; for (let i = 0; i < 6; i += 2) c.fillRect(i * s / 6, s * .78, s / 6, s * .11), c.fillRect((i + 1) * s / 6, s * .89, s / 6, s * .11); c.fillStyle = v.f[2]; c.fillRect(0, s * .775, s, 1.5); } done = true; }
     else { const g = c.createRadialGradient(s * .5, s * .4, 4, s * .5, s * .5, s * .75); g.addColorStop(0, "#fffaf0"); g.addColorStop(1, "#e9dff5"); c.fillStyle = g; c.fillRect(0, 0, s, s); c.strokeStyle = "rgba(122,79,208,.1)"; c.lineWidth = 1; for (let i = 11; i < s; i += 11) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, s); c.moveTo(0, i); c.lineTo(s, i); c.stroke(); } }
     c.save(); try { if (!done && art[it.g]) done = art[it.g](c, it, s) === true; } catch { } c.restore();
     if (!done && it.s === "mucca" && window.MX_COW) { c.save(); c.translate(s * .46, s * .88); c.scale(1.28, 1.28); try { window.MX_COW.draw(c, 1200, POSE, false, v); } catch { } c.restore(); done = true; }
+    if (!done && it.s === "mumu" && window.MX_COW && window.MX_COW.mumu) { c.save(); c.translate(s * .45, s * .9); c.scale(1.2, 1.2); try { window.MX_COW.mumu(c, 1200, POSE, v); } catch { } c.restore(); done = true; }
     if (!done && it.s === "abil") { c.fillStyle = col; const t = GLY[it.id] || "?"; let z = 34; do { c.font = `italic ${z}px "Latin Modern","CMU Serif",Georgia,serif`; z -= 2; } while (z > 12 && c.measureText(t).width > s - 18); c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t, s / 2, s / 2 + 1); done = true; }
     if (!done && v && v.c) { c.fillStyle = "#17102a"; c.fillRect(0, 0, s, s); const C = v.c === "arco" ? ARCO : [].concat(v.c); c.lineCap = "round"; C.forEach((k, i) => { c.strokeStyle = k; c.lineWidth = C.length > 3 ? 4 : 5; c.beginPath(); for (let x = 8; x <= s - 8; x += 2) c.lineTo(x, s * .5 + Math.sin(x * .14 + i * .5) * 12 * Math.sin((x - 8) / (s - 16) * 3.14) + (i - (C.length - 1) / 2) * 6); c.stroke(); }); if (v.g) { c.fillStyle = "#fff"; c.font = 'italic 24px "Latin Modern",Georgia,serif'; c.textAlign = "center"; c.fillText([...v.g].slice(0, 3).join(" "), s / 2, s * .92); } }
     c.restore();
@@ -324,38 +438,47 @@
   // ------------------------------------------------------------------ stile
   const css = document.createElement("style");
   css.textContent = `
-.kx,.kxst{--k-pan:#1d1533;--k-ink:#f4eefc;--k-2:#d9cdf5;--k-mut:#b3a6d0;--k-line:#55438a;--k-dk:#140c1e;--k-btn:#3a2a66;--k-go:#e8742f;--k-gold:#ffd35c}
-.kx{position:fixed;inset:0;z-index:9500;background:#120b20 radial-gradient(#2a1d4a 1px,transparent 1.5px) 0 0/16px 16px;color:var(--k-ink);display:flex;flex-direction:column;font:400 15px/1.45 "Geist",system-ui,sans-serif;cursor:default;touch-action:manipulation;-webkit-tap-highlight-color:transparent;animation:kxIn .22s steps(5)}
-@keyframes kxIn{from{opacity:0;transform:translateY(12px)}}
-.kx[hidden]{display:none}.kx *,.kxst *{box-sizing:border-box}.kx button,.kxst button{font:inherit;color:inherit;cursor:pointer;margin:0;border-radius:0}.kx button:focus-visible,.kxst button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+/* casse e collezione: schermata di MILKeX, segue il tema (i colori --g-* vengono da milk-gui3d.js). Colonne e righe divise da un filo, niente riquadri; un solo tasto pieno, quello del regalo.
+   L'apertura (.kxst) è una scena del gioco e resta scura */
+.kxst{--k-pan:#1d1533;--k-ink:#f4eefc;--k-2:#d9cdf5;--k-mut:#b3a6d0;--k-line:#55438a;--k-dk:#140c1e;--k-btn:#3a2a66;--k-go:#e8742f;--k-gold:#ffd35c}
+.kx{--bg:#f6f1e8;position:fixed;inset:0;z-index:9500;background:var(--bg);color:var(--g-tx);display:flex;flex-direction:column;font:400 14px/1.5 "Geist",system-ui,sans-serif;cursor:default;touch-action:manipulation;-webkit-tap-highlight-color:transparent;animation:kxIn .2s ease}:root[data-theme="dark"] .kx{--bg:#100c1b}
+.kx .kxw2{margin:0 0 16px;max-width:64ch;color:var(--ink-2);text-wrap:pretty}.kx .kxw2 button{border:0;background:none;padding:0;font:inherit;font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.kx .kxc0{padding:0 0 16px;border-bottom:1px solid var(--g-fil)}.kx .kxc0 p{margin:0 0 12px;max-width:64ch;color:var(--ink-2);text-wrap:pretty}.kx .kxc0 p b{font-weight:500;color:var(--ink)}.kx .kxc0 h3{margin:16px 0 8px;font:500 14px/1.4 "Geist",system-ui,sans-serif;color:var(--ink)}
+.kx .kxc0 dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px}.kx .kxc0 dt{font-size:12.5px;color:var(--ink-2)}.kx .kxc0 dd{margin:0;font-weight:500;color:var(--ink)}.kx .kxc0 dd.no{font-weight:400;color:var(--ink-2)}
+.kx .kxpr{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--ink-2)}.kx .kxpr span{display:inline-flex;align-items:center;gap:6px}.kx .kxpr i{width:8px;height:8px;background:var(--r)}.kx .kxpr b{font-weight:500;color:var(--ink)}.kx .kxsv{margin:0 0 8px;color:var(--ink-2)}
+@keyframes kxIn{from{opacity:0}}
+.kx[hidden]{display:none}.kx *,.kxst *{box-sizing:border-box}.kx button,.kxst button{font:inherit;color:inherit;cursor:pointer;margin:0;border-radius:0}.kxst button:focus-visible{outline:2px solid #fff;outline-offset:3px}.kx button:focus-visible{outline:2px solid var(--g-pur);outline-offset:2px}
 .kxpx{display:inline-block;image-rendering:pixelated;vertical-align:middle;max-width:100%}
-.kx .kxt{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 10px calc(16px + env(safe-area-inset-left));background:var(--k-pan);border-bottom:2px solid var(--k-line)}
-.kx .kxt h2{margin:0;flex:1;min-width:0;font:400 13px/1.3 "Geist",sans-serif;color:var(--k-mut);overflow:hidden}.kx .kxt h2 small{display:block;font-size:13px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kx .kxb,.kx .kxgo,.kx .kxn button,.kx .kxit button,.kxst .en button{border:0;background:var(--k-btn);color:#fff;box-shadow:inset 2px 2px #6a51ad,inset -2px -2px #241943,0 0 0 2px var(--k-dk);font-weight:500}
-.kx button:active,.kxst .en button:active{transform:translateY(2px);box-shadow:inset 2px 2px #241943,inset -2px -2px #6a51ad,0 0 0 2px var(--k-dk)}
-.kx .kxb{width:40px;height:40px;flex:none;display:grid;place-items:center;padding:0}
-.kx .kxw{display:inline-flex;align-items:center;gap:8px;flex:none;padding:8px 12px;background:var(--k-dk);box-shadow:inset 0 0 0 2px var(--k-line)}
+.kx .kxt{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 8px calc(8px + env(safe-area-inset-left));border-bottom:1px solid var(--g-fil)}
+.kx .kxt h2{margin:0;flex:1;min-width:0;font:600 21px/1.25 "Geist",sans-serif}.kx .kxt h2 small{display:block;font:400 12px/1.4 "Geist",sans-serif;color:var(--g-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kx .kxb{width:44px;height:44px;flex:none;display:grid;place-items:center;padding:0;border:0;border-radius:8px;background:none;color:var(--g-2)}
+.kx .kxw{display:inline-flex;align-items:center;gap:8px;flex:none;font:500 16px "Geist Mono",monospace;font-variant-numeric:tabular-nums}
 .mxcoin{width:20px;height:20px;flex:none;vertical-align:-4px}
-.kx .kxn{display:flex;gap:12px;padding:16px 16px 0;justify-content:center}.kx .kxn button{padding:10px 16px;min-height:42px;color:var(--k-2)}.kx .kxn button.on{background:var(--k-gold);color:#2b1a05;box-shadow:inset 2px 2px #fff0b8,inset -2px -2px #b8791c,0 0 0 2px var(--k-dk)}
-.kx .kxs{flex:1;overflow:auto;overscroll-behavior:contain;padding:18px calc(16px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}.kx .kxi{max-width:1080px;margin:0 auto}
-.kx .kxg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}@media (max-width:900px){.kx .kxg{grid-template-columns:1fr 1fr}}
-.kx .kxc,.kx .kxf,.kx .kxit{background:var(--k-pan);box-shadow:0 0 0 2px var(--k-line),0 0 0 4px var(--k-dk),4px 8px 0 2px rgba(0,0,0,.35)}
-.kx .kxc{display:flex;flex-direction:column;padding:0 0 14px;text-align:center;--b:#fff}.kx .kxc:hover{box-shadow:0 0 0 2px var(--b),0 0 0 4px var(--k-dk),4px 8px 0 2px rgba(0,0,0,.35)}
-.kx .kxv{display:block;height:176px;overflow:hidden;position:relative;border-bottom:2px solid var(--k-line);background:#171029}.kx .kxv canvas{position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated}
-.kx .kxc h3{margin:12px 8px 0;min-height:40px;display:grid;place-items:center;font-size:0}.kx .kxc p{margin:6px 14px 12px;color:var(--k-mut);font-size:13.500px;flex:1}
-.kx .kxm{display:flex;height:8px;margin:0 14px 10px;box-shadow:0 0 0 2px var(--k-dk)}.kx .kxm i{background:var(--r);box-shadow:inset 0 2px rgba(255,255,255,.35),inset 0 -2px rgba(0,0,0,.25)}
-.kx .kxo{display:grid;gap:4px;margin:0 14px 14px;font-size:13.500px;text-align:left;min-height:92px;align-content:start}.kx .kxo div{display:flex;align-items:center;gap:8px;color:var(--k-2)}.kx .kxo i{width:8px;height:8px;background:var(--r)}.kx .kxo b{margin-left:auto;font:500 13px "Geist Mono",monospace;color:#fff}
-.kx .kxgo{padding:11px 16px;min-height:44px;display:inline-flex;gap:8px;align-items:center;justify-content:center;background:var(--k-go);color:#1d0d02;box-shadow:inset 2px 2px #ffb27a,inset -2px -2px #9c3f12,0 0 0 2px var(--k-dk);white-space:nowrap}.kx .kxc .kxgo{margin:0 14px}
-.kx .kxgo.no,.kx .kxgo.no:active{background:#2a1f49;color:#cfc3ea;box-shadow:inset 0 0 0 2px #46377a,0 0 0 2px var(--k-dk);cursor:default;transform:none}
-.kx .kxf{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:0 16px 0 0;margin-bottom:20px}.kx .kxf .kxv{width:148px;height:104px;border:0;border-right:2px solid var(--k-line)}.kx .kxf>div{flex:1;min-width:180px;padding:12px 0}.kx .kxf b{display:block;margin-bottom:6px}.kx .kxf div span{color:var(--k-mut);font-size:14px}
-.kx .kxh{color:var(--k-mut);font-size:13.500px;max-width:62ch;margin:24px auto 0;text-align:center}
-.kx .kxh3{display:flex;align-items:center;gap:10px;margin:26px 0 14px;font-weight:400}.kx .kxh3:first-child{margin-top:4px}.kx .kxh3 small{font:500 13px "Geist Mono",monospace;color:var(--k-mut)}
-.kx .kxl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px}
-.kx .kxit{display:grid;grid-template-columns:88px 1fr;gap:4px 14px;align-items:start;padding:12px;min-width:0}.kx .kxit.on{box-shadow:0 0 0 2px var(--k-gold),0 0 0 4px var(--k-dk),4px 8px 0 2px rgba(0,0,0,.35)}
-.kx .kxit canvas[data-i],.kx .kxit .kxq{width:88px;height:88px;grid-row:1/3;box-shadow:0 0 0 2px var(--r)}.kx .kxit .kxq{display:grid;place-items:center;background:var(--k-dk)}
-.kx .kxit h4{margin:0;font-weight:500;font-size:15.500px;line-height:1.25;color:#fff}.kx .kxr{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--k-2);margin:1px 0 4px}.kx .kxr i{width:8px;height:8px;background:var(--r)}
-.kx .kxit p{margin:0;font-size:13.500px;color:var(--k-mut)}.kx .kxit p.e{color:var(--k-ink)}.kx .kxit p+p{margin-top:3px}
-.kx .kxit button{justify-self:start;padding:8px 14px;font-size:13.500px;margin-top:8px}.kx .kxit.on button{background:var(--k-gold);color:#2b1a05;box-shadow:inset 2px 2px #fff0b8,inset -2px -2px #b8791c,0 0 0 2px var(--k-dk)}
+.kx .kxn{display:flex;gap:24px;padding:0 calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));border-bottom:1px solid var(--g-fil)}.kx .kxn button{min-height:44px;padding:0;border:0;background:none;color:var(--g-2)}.kx .kxn button.on{color:var(--g-tx);font-weight:500;box-shadow:inset 0 -3px 0 var(--g-pur)}
+.kx .kxs{flex:1;overflow:hidden auto;overscroll-behavior:contain;padding:16px calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}.kx .kxi{max-width:1080px;margin:0 auto}
+.kx .kxv{display:block;height:176px;overflow:hidden;position:relative;border-radius:8px;background:#171029}.kx .kxv canvas{position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated}
+.kx .kxgo,.kx .kxit button{display:inline-flex;gap:8px;align-items:center;justify-content:center;min-height:36px;padding:0 16px;border:1px solid var(--g-fil);border-radius:8px;background:var(--g-pan);font-weight:500;white-space:nowrap}
+.kx .kxgo[data-b=f]{min-height:44px;padding:0 24px;border-color:transparent;background:var(--g-go);color:var(--g-got);box-shadow:inset 0 -3px 0 var(--g-key)}
+.kx .kxgo.no{background:none;color:var(--g-mut);cursor:default}.kx button:not(.no):active{transform:translateY(1px)}
+@media (hover:hover){.kx .kxb:hover,.kx .kxgo:not(.no):hover,.kx .kxit button:hover{background:var(--g-hov)}.kx .kxgo[data-b=f]:hover{background:var(--g-goh)}}
+.kx .kxf{display:flex;align-items:center;gap:16px;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--g-fil)}.kx .kxf .kxv{flex:none;width:148px;height:104px}.kx .kxf>div{flex:1;min-width:0}.kx .kxf b{display:block;font-size:16px;font-weight:500}.kx .kxf div span{color:var(--g-2)}.kx .kxcd{display:block;margin-top:2px;font:600 26px/1.2 "Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.kx .kxg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.kx .kxc{display:flex;flex-direction:column;padding:0 16px;border-left:1px solid var(--g-fil)}.kx .kxc:first-child{border-left:0;padding-left:0}.kx .kxc:last-child{padding-right:0}
+.kx .kxc h3{margin:12px 0 0;font-size:16px;font-weight:500;line-height:1.3}.kx .kxc p{margin:4px 0 12px;color:var(--g-2);flex:1}
+.kx .kxm{display:flex;height:10px;margin:0 0 8px;-webkit-mask:repeating-linear-gradient(90deg,#000 0 4px,transparent 0 6px);mask:repeating-linear-gradient(90deg,#000 0 4px,transparent 0 6px)}.kx .kxm i{background:var(--r)}
+.kx .kxo{display:grid;gap:2px;margin:0 0 16px;min-height:92px;align-content:start}.kx .kxo div{display:flex;align-items:center;gap:8px;color:var(--g-2)}.kx .kxo i{width:8px;height:8px;background:var(--r)}.kx .kxo b{margin-left:auto;font:400 13px "Geist Mono",monospace;color:var(--g-tx)}
+.kx .kxh{color:var(--g-mut);max-width:68ch;margin:24px 0 0}
+.kx .kxh3{display:flex;align-items:baseline;gap:8px;margin:24px 0 0;padding-bottom:8px;border-bottom:1px solid var(--g-fil);font-size:16px;font-weight:600}.kx .kxh3:first-child{margin-top:0}.kx .kxh3 small{font:400 13px "Geist Mono",monospace;color:var(--g-mut)}
+.kx .kxl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));column-gap:24px}
+.kx .kxit{display:grid;grid-template-columns:72px 1fr;gap:4px 16px;align-items:start;padding:12px 8px;min-width:0;border-bottom:1px solid var(--g-fil)}.kx .kxit.on{background:var(--g-soft);box-shadow:inset 3px 0 0 var(--g-pur)}
+.kx .kxit canvas[data-i],.kx .kxit .kxq{width:72px;height:72px;grid-row:1/3;border-radius:8px;box-shadow:inset 0 -3px 0 var(--r)}.kx .kxit canvas[data-i]{border-bottom:3px solid var(--r)}.kx .kxit .kxq{display:grid;place-items:center;background:var(--g-hov);color:var(--g-mut);font-size:28px}
+.kx .kxit h4{margin:0;font-weight:500;font-size:14px;line-height:1.4}.kx .kxr{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--g-mut)}.kx .kxr i{width:8px;height:8px;background:var(--r)}
+.kx .kxit p{margin:4px 0 0;color:var(--g-2)}.kx .kxit p.e{color:var(--g-tx)}
+.kx .kxit button{justify-self:start;margin-top:4px}
+@media (max-width:900px){.kx .kxg{grid-template-columns:1fr 1fr;column-gap:24px}.kx .kxc,.kx .kxc:first-child,.kx .kxc:last-child{display:grid;grid-template-columns:112px minmax(0,1fr);grid-template-rows:repeat(4,auto) 1fr;column-gap:16px;align-items:start;padding:16px 0;border:0;border-bottom:1px solid var(--g-fil)}.kx .kxc>*{grid-column:2}.kx .kxc .kxv{grid-area:1/1/6/2;height:128px}.kx .kxc h3{margin:0}.kx .kxo{min-height:0}.kx .kxc .kxgo{align-self:end}}
+@media (max-width:620px){.kx .kxg{grid-template-columns:minmax(0,1fr)}.kx .kxc:first-child{padding-top:0}
+  .kx .kxf{flex-wrap:wrap;gap:12px 16px}.kx .kxf .kxv{width:112px;height:96px}.kx .kxgo[data-b=f]{flex:1 0 100%}}
+@media (pointer:coarse){.kx .kxgo,.kx .kxit button{min-height:44px}}
 .kxst{position:fixed;inset:0;z-index:9600;overflow:hidden;color:#f4eefc;background:#0d0718;font:400 15px/1.45 "Geist",system-ui,sans-serif;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 .kxst .sc{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
 .kxst .ui{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:16px;padding:calc(16px + env(safe-area-inset-top)) 16px calc(26px + env(safe-area-inset-bottom));overflow:auto}
@@ -365,12 +488,10 @@
 .kxst .cd>canvas:first-child{width:132px;height:132px;display:block;margin:0 auto 14px;box-shadow:0 0 0 2px var(--k-dk),0 0 0 4px var(--r)}.kxst .cd h3{margin:0 0 6px;font-size:0}.kxst .cd .rr{font-weight:500;font-size:14px;color:var(--rt)}.kxst .cd p{margin:9px 0 0;font-size:14.500px;color:var(--k-2)}.kxst .cd p.e{color:#fff;font-weight:500}
 .kxst .cd .nw{display:inline-block;margin-top:12px;padding:5px 12px;font-size:13.500px;font-weight:500;background:var(--k-dk);color:var(--k-gold);box-shadow:inset 0 0 0 2px var(--k-line)}.kxst .cd .nw .mxcoin{width:16px;height:16px;vertical-align:-3px}
 .kxst .en{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;flex:none}.kxst .en button{padding:12px 20px;min-height:46px}.kxst .en button.a{background:var(--k-go);color:#1d0d02;box-shadow:inset 2px 2px #ffb27a,inset -2px -2px #9c3f12,0 0 0 2px var(--k-dk)}
-.mxcb{display:inline-flex!important;align-items:center;gap:7px;border-radius:999px!important;border:1px solid var(--mxcl,rgba(122,79,208,.4))!important;background:var(--mxcf,rgba(122,79,208,.12))!important;color:inherit!important;padding:8px 14px!important;margin:0!important;font:500 14px/1.2 "Geist",system-ui,sans-serif!important;letter-spacing:0!important;text-transform:none!important;box-shadow:none!important;cursor:pointer;width:auto!important;min-width:0!important;min-height:0!important;animation:none!important;white-space:nowrap}
+.mxcb{display:inline-flex!important;align-items:center;gap:7px;border-radius:8px!important;border:1px solid var(--mxcl,rgba(122,79,208,.4))!important;background:var(--mxcf,rgba(122,79,208,.12))!important;color:inherit!important;padding:8px 14px!important;margin:0!important;font:500 14px/1.2 "Geist",system-ui,sans-serif!important;letter-spacing:0!important;text-transform:none!important;box-shadow:none!important;cursor:pointer;width:auto!important;min-width:0!important;min-height:0!important;animation:none!important;white-space:nowrap}
 .mxcb .bi{width:22px;height:20px;flex:none}.mxcb b{font:500 14px "Geist Mono",monospace!important;color:inherit!important}.mxcb .mxcoin{width:17px;height:17px}.mxcb i.dot{width:8px;height:8px;border-radius:50%;background:#f2914f}.mxcb:focus-visible{outline:2px solid #b18cff!important;outline-offset:2px}
 .mxcr{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:10px 0 12px;font:400 15px "Geist",system-ui,sans-serif}.mxcr>span{display:inline-flex;align-items:center;gap:6px}.mxcr>span b{font:500 18px "Geist Mono",monospace!important}
 .mxcbg{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:0;pointer-events:none;background:none!important}.mxcbg.soft{opacity:.2}:root[data-theme="dark"] .mxcbg.soft{opacity:.62}
-@media (max-width:560px){.kx .kxg{gap:14px 12px}.kx .kxv{height:136px}.kx .kxc p{font-size:13px;margin:6px 10px 10px}.kx .kxm,.kx .kxo{margin-left:10px;margin-right:10px}.kx .kxo{font-size:13px}.kx .kxc .kxgo{margin:0 10px;padding:10px 6px;font-size:14px}.kx .kxf{padding:0;gap:0 12px}.kx .kxf .kxv{width:112px;height:104px}.kx .kxf>div{min-width:0;padding-right:10px}.kx .kxf .kxgo{flex:1 0 100%;margin:0}}
-@media (max-width:340px){.kx .kxg{grid-template-columns:1fr}}
 @media (max-height:480px){.kxst .ui{gap:8px;padding-top:12px;padding-bottom:12px}.kxst .cd{width:min(520px,80vw);padding:12px 16px;display:grid;grid-template-columns:104px 1fr;column-gap:16px;text-align:left}.kxst .cd>canvas:first-child{width:104px;height:104px;grid-row:1/9;margin:0}.kxst .cd .nw{justify-self:start}}
 html.noanim .kx,html.noanim .kxst,html.noanim .kxst *{animation:none!important;transition:none!important}
 @media (prefers-reduced-motion:reduce){.kx,.kxst,.kxst *{animation:none!important}}`;
@@ -392,6 +513,9 @@ html.noanim .kx,html.noanim .kxst,html.noanim .kxst *{animation:none!important;t
   const grid = (rows, P, cls, w) => { let r = ""; rows.forEach((l, y) => { for (let x = 0; x < l.length;) { let n = 1; while (l[x + n] === l[x]) n++; if (P[l[x]]) r += `<path fill="${P[l[x]]}" d="M${x} ${y}h${n}v1h-${n}z"/>`; x += n; } }); return `<svg class="${cls}" viewBox="0 0 ${w} ${rows.length}" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`; };
   const chi = grid([".111111111111.", "1aaeaaaaaaeaa1", "1abebbbbbbebb1", "1abebbbbbbebb1", "1eeeee11eeeee1", "11111e11e11111", "1cdeceeeecedc1", "1cdedd11ddedc1", "1cdedddddedc1.".padEnd(14, "1"), "1ccecccccceccc".slice(0, 13) + "1", ".111111111111."], { 1: "#140c1e", a: "#b58aff", b: "#8a4fe0", c: "#5a2ca8", d: "#7a40cf", e: "#f3bd3e" }, "bi", 14);
   const free = g => game(g).f !== day();
+  // quanto manca alla prossima scatola del giorno, cioè alla mezzanotte di qui
+  const manca = () => { const d = new Date(), s = Math.max(0, Math.ceil((new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d) / 1000)), z = n => String(n).padStart(2, "0"); return z(s / 3600 | 0) + ":" + z((s / 60 | 0) % 60) + ":" + z(s % 60); };
+  let ieri = day(); setInterval(() => { const n = day(); if (n !== ieri) { ieri = n; document.querySelectorAll(".mxcb[data-g]").forEach(label); if (root && !stage && tab === "c") return paint(); } const c = root && root.querySelector(".kxcd"); if (c) c.textContent = manca(); }, 1000);
   function open(g, done) {
     if (!GAMES[g] || root) return; SFX("clic"); cur = g; tab = "c"; back = done || null; root = document.createElement("div"); root.className = "kx"; root.setAttribute("role", "dialog"); root.setAttribute("aria-modal", "true"); root.setAttribute("aria-label", "Casse di " + GAMES[g].n);
     for (const e of ["pointerdown", "pointerup", "pointermove", "touchstart", "mousedown", "wheel", "click"]) root.addEventListener(e, x => x.stopPropagation(), { passive: true });
@@ -406,23 +530,21 @@ html.noanim .kx,html.noanim .kxst,html.noanim .kxst *{animation:none!important;t
     const tick = n => { if (root !== me) return; spinT = requestAnimationFrame(tick); if (stage || document.hidden || n - last < (matchMedia("(hover:none)").matches ? 110 : 62)) return; last = n; const sb = root.querySelector(".kxs").getBoundingClientRect(); for (const o of L) { const r = o.box.getBoundingClientRect(); if (r.bottom < sb.top || r.top > sb.bottom) continue; o.hot += ((o.over ? 1 : 0) - o.hot) * .3; if (o.hot < .01) o.hot = 0; draw(o, n / 1000); } }; spinT = requestAnimationFrame(tick);
   }
   function paint() {
-    if (!root) return; const G = GAMES[cur], x = game(cur), own = G.i.filter(i => x.o[i.id]).length, c = coins(cur), sc = root.querySelector(".kxs"), y = sc ? sc.scrollTop : 0;
-    root.innerHTML = `<div class="kxt"><button class="kxb" type="button" aria-label="Torna al gioco" title="Torna al gioco (Esc)">${grid(["....11..", "...11...", "..11....", ".1111111", ".1111111", "..11....", "...11...", "....11.."], { 1: "currentColor" }, "ar", 8).replace("<svg", '<svg width="20" height="20"')}</button><h2><i></i><small>${G.n}</small></h2><span class="kxw" aria-label="${c} muuoni">${COIN}<i></i></span></div>
+    if (!root) return; const G = GAMES[cur], x = game(cur), att = attesa(cur), own = G.i.filter(i => x.o[i.id]).length, c = coins(cur), sc = root.querySelector(".kxs"), y = sc ? sc.scrollTop : 0;
+    root.innerHTML = `<div class="kxt"><button class="kxb" type="button" aria-label="Torna al gioco" title="Torna al gioco (Esc)">${grid(["....11..", "...11...", "..11....", ".1111111", ".1111111", "..11....", "...11...", "....11.."], { 1: "currentColor" }, "ar", 8).replace("<svg", '<svg width="20" height="20"')}</button><h2>Casse<small>${G.n}</small></h2><span class="kxw" aria-label="${c} muuoni">${COIN}${num(c)}</span></div>
       <div class="kxn" role="tablist"><button type="button" role="tab" data-t="c" aria-selected="${tab === "c"}" class="${tab === "c" ? "on" : ""}">Casse</button><button type="button" role="tab" data-t="k" aria-selected="${tab === "k"}" class="${tab === "k" ? "on" : ""}">Collezione ${own}/${G.i.length}</button></div><div class="kxs"><div class="kxi"></div></div>`;
-    put(root.querySelector("h2 i"), "CASSE", { s: 3, a: "l", ...GOLD }); put(root.querySelector(".kxw i"), num(c), { hide: 1 });
     root.querySelector(".kxb").onclick = () => { SFX("clic"); close(); };
     root.querySelectorAll(".kxn button").forEach(b => b.onclick = () => { if (tab === b.dataset.t) return; SFX("clic"); tab = b.dataset.t; root.querySelector(".kxs").scrollTop = 0; paint(); });
     const el = root.querySelector(".kxi"); cancelAnimationFrame(spinT);
     if (tab === "c") {
       const fr = free(cur), vet = k => `<span class="kxv" data-k="${k}"><canvas aria-hidden="true"></canvas></span>`;
-      el.innerHTML = `<div class="kxf">${vet(0)}<div><b></b><span>${fr ? "Una Scatola di Schrödinger in regalo, ogni giorno e per ogni gioco." : "Già aperta. La prossima arriva domani: il tempo scorre in un verso solo."}</span></div>${fr ? '<button class="kxgo" type="button" data-b="f">Apri gratis</button>' : ""}</div>
-        <div class="kxg">${BOXES.map((B, i) => `<div class="kxc" style="--b:${BOR[i]}">${vet(i)}<h3></h3><p>${B.q}</p><div class="kxm" aria-hidden="true">${B.odds.map((p, r) => p ? `<i style="--r:${RAR[r].c};flex:${p}"></i>` : "").join("")}</div><div class="kxo">${B.odds.map((p, r) => p ? `<div style="--r:${RAR[r].c}"><i></i>${RAR[r].n}<b>${pct(p)}</b></div>` : "").join("")}</div><button class="kxgo${c < B.p ? " no" : ""}" type="button" data-b="${i}" aria-disabled="${c < B.p}" aria-label="${c < B.p ? `${B.n}: mancano ${B.p - c} muuoni` : `Apri ${B.n} per ${B.p} muuoni`}">${c < B.p ? `Mancano ${COIN}${num(B.p - c)}` : `Apri ${COIN}${B.p}`}</button></div>`).join("")}</div>
-        <p class="kxh">Le casse contengono da una a tre carte, con le probabilità scritte sopra per ogni carta. Un doppione ti restituisce dei muuoni, e dopo tre casse senza novità la successiva ne ha una di sicuro. I muuoni si vincono solo giocando a ${G.n}.</p>`;
-      put(el.querySelector(".kxf b"), "Scatola del giorno", { s: innerWidth < 560 ? 1.5 : 2, a: "l", ...GOLD, w: el.querySelector(".kxf div").clientWidth }); el.querySelectorAll(".kxc").forEach((k, i) => put(k.querySelector("h3"), BOXES[i].n, { s: k.clientWidth < 200 ? 1.5 : 2, w: k.clientWidth - 24, ...GOLD }));
-      el.querySelectorAll("[data-b]").forEach(b => b.onclick = () => buy(b.dataset.b)); shelf();
+      el.innerHTML = `<p class="kxw2">Dalle casse escono oggetti che cambiano l'aspetto di ${G.n} e abilità che ti aiutano in partita. Li scegli nella <button type="button" data-t="k">Collezione</button>.</p><div class="kxf">${vet(0)}<div><b>Scatola del giorno</b><span>${fr ? "Una Scatola di Schrödinger in regalo, ogni giorno e per ogni gioco." : "La prossima arriva fra"}</span>${fr ? "" : `<time class="kxcd" role="timer">${manca()}</time>`}</div>${fr ? '<button class="kxgo" type="button" data-b="f">Apri gratis</button>' : ""}</div>
+        <div class="kxg">${BOXES.map((B, i) => `<div class="kxc" style="--b:${BOR[i]}">${vet(i)}<h3>${B.n}</h3><p>${B.q}</p><div class="kxm" aria-hidden="true">${odds(cur, B).map((p, r) => p ? `<i style="--r:${RAR[r].c};flex:${p}"></i>` : "").join("")}</div><div class="kxo">${odds(cur, B).map((p, r) => p ? `<div style="--r:${RAR[r].c}"><i></i>${RAR[r].n}<b>${pct(p)}</b></div>` : r === 3 ? `<div style="--r:${RAR[r].c}"><i></i>${RAR[r].n}<b>fra ${att === 1 ? "1 giorno" : att + " giorni"}</b></div>` : "").join("")}</div><button class="kxgo${c < B.p ? " no" : ""}" type="button" data-b="${i}" aria-disabled="${c < B.p}" aria-label="${c < B.p ? `${B.n}: mancano ${B.p - c} muuoni` : `Apri ${B.n} per ${B.p} muuoni`}">${c < B.p ? `Mancano ${COIN}${num(B.p - c)}` : `Apri ${COIN}${B.p}`}</button></div>`).join("")}</div>
+        <p class="kxh">Le casse contengono da una a tre carte, con le probabilità scritte sopra per ogni carta. Dopo una leggendaria ne può uscire un'altra solo passati ${ATTESA} giorni, e non è mai un doppione finché te ne mancano. Un doppione ti restituisce dei muuoni, e dopo sei casse senza novità la successiva ne ha una di sicuro, leggendarie escluse. I muuoni si vincono solo giocando a ${G.n}.</p>`;
+      el.querySelectorAll("[data-b]").forEach(b => b.onclick = () => buy(b.dataset.b)); el.querySelector(".kxw2 button").onclick = () => root.querySelector(".kxn [data-t=k]").click(); shelf();
     } else {
-      el.innerHTML = Object.entries(G.s).map(([s, n]) => { const L = G.i.filter(i => i.s === s).sort((p, q) => p.r - q.r); return `<h3 class="kxh3"><i data-h="${n}"></i><small>${L.filter(i => x.o[i.id]).length}/${L.length}</small></h3><div class="kxl">${L.map(i => { const h = x.o[i.id], on = h && x.q[s] === i.id, R = RAR[i.r]; return `<div class="kxit${on ? " on" : ""}${h ? "" : " no"}" style="--r:${R.c}">${h ? `<canvas data-i="${i.id}" aria-hidden="true"></canvas>` : '<div class="kxq"></div>'}<div><h4>${i.n}</h4><div class="kxr"><i></i>${R.n}, ${R.o}</div>${i.e ? `<p class="e">${i.e}</p>` : ""}${h ? `<p>${i.q}</p>` : i.e ? "" : "<p>Ancora chiuso in una cassa.</p>"}</div>${h ? `<button type="button" data-i="${i.id}" aria-pressed="${!!on}">${on ? "In uso, togli" : "Usa"}</button>` : ""}</div>`; }).join("")}</div>`; }).join("") + `<p class="kxh">Puoi usare un oggetto per tipo. Se lo togli torna l'aspetto originale.</p>`;
-      el.querySelectorAll("[data-h]").forEach(i => put(i, i.dataset.h, { s: 2, ...GOLD })); el.querySelectorAll(".kxq").forEach(q => put(q, "?", { s: 5, c: "#6a51ad", hide: 1 }));
+      const usa = Object.entries(G.s).map(([s, n]) => { const it = eq(cur, s); return `<div><dt>${n}</dt><dd${it ? "" : ' class="no"'}>${it ? it.n : s === "abil" ? "nessuna" : "originale"}</dd></div>`; }).join("");
+      el.innerHTML = `<div class="kxc0"><p>Scegli che cosa usare in ${G.n}: un oggetto per tipo, e lo cambi quando vuoi. Solo le <b>abilità</b> ti aiutano in partita, tutto il resto cambia l'aspetto.</p><div class="kxpr" role="img" aria-label="${own} oggetti su ${G.i.length}">${RAR.map((R, r) => { const L = G.i.filter(i => i.r === r), h = L.filter(i => x.o[i.id]).length; return `<span style="--r:${R.c}"><i></i>${["Comuni", "Rare", "Epiche", "Leggendarie"][r]} <b>${h}/${L.length}</b></span>`; }).join("")}</div><h3>In uso adesso</h3><dl>${usa}</dl></div>` + Object.entries(G.s).map(([s, n]) => { const L = G.i.filter(i => i.s === s).sort((p, q) => p.r - q.r); return `<h3 class="kxh3">${n}<small>${L.filter(i => x.o[i.id]).length}/${L.length}</small></h3><p class="kxsv">${serve(cur, s)}.</p><div class="kxl">${L.map(i => { const h = x.o[i.id], on = h && x.q[s] === i.id, R = RAR[i.r]; return `<div class="kxit${on ? " on" : ""}${h ? "" : " no"}" style="--r:${R.c}">${h ? `<canvas data-i="${i.id}" aria-hidden="true"></canvas>` : '<div class="kxq" aria-hidden="true">?</div>'}<div><h4>${i.n}</h4><div class="kxr"><i></i>${R.n}, ${R.o}</div>${i.e ? `<p class="e">${i.e}</p>` : ""}${h ? `<p>${i.q}</p>` : i.e ? "" : "<p>Ancora chiuso in una cassa.</p>"}</div>${h ? `<button type="button" data-i="${i.id}" aria-pressed="${!!on}">${on ? "In uso, togli" : "Usa"}</button>` : ""}</div>`; }).join("")}</div>`; }).join("") + `<p class="kxh">Se togli un oggetto torna l'aspetto originale.</p>`;
       el.querySelectorAll("canvas[data-i]").forEach(v => preview(v, G.by[v.dataset.i])); el.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => { SFX("clic"); const id = b.dataset.i; equip(cur, G.by[id]); paint(); const n = root.querySelector(`button[data-i="${id}"]`); if (n) n.focus({ preventScroll: true }); });
     }
     root.querySelector(".kxs").scrollTop = y;
@@ -467,7 +589,7 @@ html.noanim .kx,html.noanim .kxst,html.noanim .kxst *{animation:none!important;t
     const loop = now => { if (stage !== me) return; raf = requestAnimationFrame(loop); if (document.hidden || now - last < 24) return; draw(now); };
     const card = () => { n++; if (n >= got.length) return end(); const { it, nw, back: bk } = got[n], R = RAR[it.r]; busy = true; ct = cardTex(it); ui.replaceChildren(); go("fly"); SFX("lab-lancio", .6);
       wait(820, () => { go("card"); vib = it.r > 1 ? 5 : 2; me.style.setProperty("--r", R.c); me.style.setProperty("--rt", RT[it.r]);
-        ui.innerHTML = `<div class="cd"><canvas></canvas><h3></h3><div class="rr">${GAMES[it.g].s[it.s]}, ${R.n.toLowerCase()} (${R.o})</div>${it.e ? `<p class="e">${it.e}</p>` : ""}<p>${it.q}</p><span class="nw">${nw ? "Nuovo" : `Doppione: +${bk} ${COIN}`}</span></div>`; put(ui.querySelector("h3"), it.n, { s: 2, w: Math.min(340, innerWidth * .88) - 36, ...GOLD }); ui.append(say(n + 1 < got.length ? `Tocca per la prossima, ${n + 1} di ${got.length}` : "Tocca per continuare")); me.querySelector(".sr").textContent = `${it.n}, ${R.n.toLowerCase()}. ${nw ? "Nuovo" : "Doppione"}`; preview(ui.querySelector("canvas"), it); SFX(it.r > 1 ? "record" : "nightmare-raccolto", it.r > 1 ? .8 : 1); wait(260, () => { busy = false; }); }); };
+        ui.innerHTML = `<div class="cd"><canvas></canvas><h3></h3><div class="rr">${GAMES[it.g].s[it.s]}, ${R.n.toLowerCase()} (${R.o})</div><p class="e">${it.e || serve(it.g, it.s) + "."}</p><p>${it.q}</p><span class="nw">${nw ? "Nuovo" : `Doppione: +${bk} ${COIN}`}</span></div>`; put(ui.querySelector("h3"), it.n, { s: 2, w: Math.min(340, innerWidth * .88) - 36, ...GOLD }); ui.append(say(n + 1 < got.length ? `Tocca per la prossima, ${n + 1} di ${got.length}` : "Tocca per continuare")); me.querySelector(".sr").textContent = `${it.n}, ${R.n.toLowerCase()}. ${nw ? "Nuovo" : "Doppione"}`; preview(ui.querySelector("canvas"), it); SFX(it.r > 1 ? "record" : "nightmare-raccolto", it.r > 1 ? .8 : 1); wait(260, () => { busy = false; }); }); };
     const end = () => { const nw = got.filter(o => o.nw).map(o => o.it), c = coins(cur), again = c >= B.p; busy = false; step = null; go("end"); me.style.cursor = "default";
       ui.innerHTML = `<div class="en">${nw.length ? `<button type="button" class="a" data-e="u">${nw.length === 1 ? "Usa subito" : "Usa subito " + nw[nw.length - 1].n}</button>` : ""}${again ? `<button type="button" class="${nw.length ? "" : "a"}" data-e="a">Aprine un'altra, ${COIN} ${B.p}</button>` : ""}<button type="button" data-e="x">Torna alle casse</button></div>`; ui.prepend(say(nw.length ? (nw.length === 1 ? "Una novità in collezione" : nw.length + " novità in collezione") : "Solo doppioni: la fortuna è una variabile casuale"));
       ui.querySelectorAll("button").forEach(b => b.onclick = e => { e.stopPropagation(); SFX("clic"); const k = b.dataset.e; unstage(); if (k === "u") { const it = nw[nw.length - 1]; if (game(cur).q[it.s] !== it.id) equip(cur, it); tab = "k"; paint(); } else if (k === "a") buy(String(i)); else paint(); }); ui.querySelector("button").focus({ preventScroll: true }); };

@@ -91,6 +91,15 @@
     const p = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-z * z);
     return { x, p, E, better: O > E };
   }
+  // quante ne indovina chi risponde a caso: P[k] = probabilità di k risposte giuste. Ogni domanda ha la sua p = 1/opzioni
+  // (Poisson-binomiale), quindi si aggiunge una domanda alla volta per convoluzione: è il calcolo esatto, non una gaussiana
+  const caso = qs => qs.reduce((P, q) => { const p = 1 / Math.max(1, q.options.length), N = new Array(P.length + 1).fill(0); P.forEach((x, k) => { N[k] += x * (1 - p); N[k + 1] += x * p; }); return N; }, [1]);
+  // da probabilità a cento studenti interi: prima la parte intera, poi uno in più a chi ha il resto maggiore (a parità, a chi è più probabile). La somma è sempre 100
+  function cento(P) {
+    const C = P.map(p => Math.floor(100 * p + 1e-9)), r = P.map((p, k) => [Math.round((100 * p - C[k]) * 1e9), p, k]).sort((a, b) => b[0] - a[0] || b[1] - a[1] || a[2] - b[2]);
+    for (let i = 0, m = 100 - C.reduce((a, b) => a + b, 0); i < m; i++) C[r[i][2]]++;
+    return C;
+  }
 
   // ---------------------------------------------------------------- grafici nelle risposte
   const isPlot = o => typeof o === "string" && o.startsWith("plot:");
@@ -125,7 +134,7 @@
     if (V) { const d = path(V, 600); g += `<path class="pot" d="${d}L${W - P} ${H - P}L${P} ${H - P}Z"/><path class="potl" d="${d}"/>`; }
     for (const w of s.walls || []) g += `<rect class="wall" x="${X(w) - (w <= x0 ? 0 : 5)}" y="${P}" width="5" height="${H - 2 * P}"/>`;
     if (s.spike != null) g += `<line class="potl" x1="${X(s.spike)}" x2="${X(s.spike)}" y1="${Y(0)}" y2="${H - P}"/><path class="potf" d="M${X(s.spike) - 4} ${H - P - 6}L${X(s.spike)} ${H - P}L${X(s.spike) + 4} ${H - P - 6}Z"/>`;
-    for (const t of s.ticks || []) g += `<line class="ax" x1="${X(t)}" x2="${X(t)}" y1="${Y(0) - 3}" y2="${Y(0) + 3}"/><text x="${X(t)}" y="${Y(0) + 13}">${+t}</text>`;
+    for (const t of s.ticks || []) g += `<line class="ax" x1="${X(t)}" x2="${X(t)}" y1="${Y(0) - 3}" y2="${Y(0) + 3}"/><text x="${X(t)}" y="${Y(0) + 5}">${+t}</text>`;
     const f = compileF(s.f);
     if (f) g += `<path class="fn" clip-path="url(#${id})" d="${path(f)}"/>`;
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="grafico">${g}</svg>`;
@@ -135,16 +144,25 @@
   const CHI = `<svg viewBox="0 0 40 40" aria-hidden="true"><text x="17.25" y="26.6" text-anchor="middle" class="c1">χ</text><text x="28.25" y="15.1" text-anchor="middle" class="c2">2</text></svg>`;
 
   const CSS = `
-.mxq{--ok:#3fb27f;--ko:#e5534b;--grid:color-mix(in srgb,var(--text) 6%,transparent);--mono:ui-monospace,"Geist Mono","GeistMono","Cascadia Mono",Consolas,monospace;
-  --serif:"Latin Modern Roman","lmroman10","CMU Serif",Georgia,serif;color:var(--text);max-width:62em;margin:0 auto;padding:0 0 3em;font-size:calc(clamp(15px,.55vw + 8px,22px) * var(--ui,1))}
+/* Misure: la scala di BRAND.md (milk.css). MILKeX Mobile non ha quei token: qui c'è il valore di riserva.
+   --fn nota 12, --fb testo 14, --fi voce 16, --fs sezione 21; --q1…--q7 spazi; --h tasti e campi, --hs comandi piccoli (col dito 44 tutti e due) */
+.mxq,.mxask{--fn:var(--t-note,calc(12px*var(--ui,1)));--fb:var(--t-body,calc(14px*var(--ui,1)));--fi:var(--t-item,calc(16px*var(--ui,1)));--fs:var(--t-section,calc(21px*var(--ui,1)));
+  --q1:var(--s-1,calc(4px*var(--ui,1)));--q2:var(--s-2,calc(8px*var(--ui,1)));--q3:var(--s-3,calc(12px*var(--ui,1)));--q4:var(--s-4,calc(16px*var(--ui,1)));--q5:var(--s-5,calc(24px*var(--ui,1)));--q6:var(--s-6,calc(32px*var(--ui,1)));--q7:var(--s-7,calc(48px*var(--ui,1)));
+  --h:calc(36px*var(--ui,1));--hs:calc(32px*var(--ui,1))}
+/* Colori: arancione solo l'azione principale (e, nell'istogramma dell'esito, dove sei tu); viola la scelta attiva e la risposta giusta; --ko il segno − di ciò che è sbagliato */
+.mxq{--ok:var(--purple);--ko:var(--danger-text,#b5302a);--soft:var(--cream-2,var(--panel2));--mono:var(--font-mono,"Geist Mono",ui-monospace,Consolas,monospace);--tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  --serif:var(--font-tex,"Latin Modern Roman","lmroman10","CMU Serif",Georgia,serif);color:var(--text);max-width:calc(952px*var(--ui,1));margin:0 auto;padding:0 0 var(--q7);font-size:var(--fb);line-height:1.5}
+:root[data-theme="dark"] .mxq{--ko:var(--danger-text,#f47c80)}
 .mxq *{box-sizing:border-box}
+.mxq :is(b,strong){font-weight:500}
+.mxq :is(h2,h3,.qcard,.pane):focus{outline:none}
 .mxq .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.mxq .paper{background-color:var(--panel);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:14px 14px;background-position:-1px -1px}
+/* distanze tra i blocchi */
+.mxq .up3{margin-top:var(--q3)}.mxq .up4{margin-top:var(--q4)}.mxq .up5{margin-top:var(--q5)}
 /* animazioni: un'entrata morbida della schermata; cambiando scheda si muove solo il contenuto, con dissolvenza */
 @keyframes mxqIn{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
 @keyframes mxqSlideF{from{transform:translateX(18px);opacity:0}to{transform:none;opacity:1}}
 @keyframes mxqSlideB{from{transform:translateX(-18px);opacity:0}to{transform:none;opacity:1}}
-@keyframes mxqPop{from{transform:scale(.95);opacity:0}to{transform:none;opacity:1}}
 .mxq.in>*{animation:mxqIn .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*35ms)}
 .mxq .st>*{animation:mxqIn .4s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(60ms + var(--i,0)*30ms)}
 .mxq .panes{position:relative;transition:height .36s cubic-bezier(.2,.8,.2,1)}
@@ -157,218 +175,288 @@
 :root.bglite .mxq.in>*,:root.bglite .mxq .st>*{animation-duration:.25s;animation-delay:0s}
 @media (prefers-reduced-motion:reduce){.mxq *,.mxq.in>*{animation:none!important}}
 /* intestazione */
-.mxq .qhead{display:flex;align-items:center;gap:1em;margin:0 0 1.25em}
-.mxq .chi{flex:none;width:3.4em;height:3.4em;border-radius:.9em;display:grid;place-items:center;border:1px solid var(--border);overflow:hidden}
+.mxq .qhead{display:flex;align-items:center;gap:var(--q4);margin:0 0 var(--q5)}
+.mxq .chi{flex:none;width:calc(48px*var(--ui,1));height:calc(48px*var(--ui,1));border-radius:8px;display:grid;place-items:center;border:1px solid var(--border);background:var(--panel);overflow:hidden}
 .mxq .chi svg{width:100%;height:100%;display:block}
-.mxq .chi .c1{font:italic 25px var(--serif);fill:var(--text)}.mxq .chi .c2{font:13px var(--serif);fill:var(--accent)}
-.mxq .qhead h2{margin:0;font:500 1.6em/1.15 var(--serif)}
-.mxq .qhead small{display:block;color:var(--muted);font-size:.88em;margin-top:.2em}
-.mxq .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.75em;margin:0 0 1.25em}
-.mxq .stat{border:1px solid var(--border);border-radius:.85em;padding:.8em 1em .85em}
-.mxq .stat span{display:flex;justify-content:space-between;gap:.5em;color:var(--muted);font-size:.8em}
-.mxq .phelp{border:1px dashed var(--border);border-radius:.7em;padding:.55em .85em;font-size:.88em;color:var(--muted)}
-.mxq .phelp summary{cursor:pointer;color:var(--accent);font-weight:500}
-.mxq .phelp p,.mxq .phelp ul{margin:.6em 0;line-height:1.55}.mxq .phelp li{margin:.2em 0}
-.mxq .phelp code{font:.92em var(--mono);color:var(--text);background:var(--grid);padding:.08em .35em;border-radius:.3em}
-.mxq .phelp .steps{margin:.6em 0;padding-left:1.3em;line-height:1.55}.mxq .phelp .steps li{margin:.3em 0}.mxq .phelp .steps b{color:var(--text);font-weight:500}
-.mxq .phelp .lbl2{margin:1em 0 .4em;color:var(--text);font-weight:500}
-.mxq .phelp .ptab{border-collapse:collapse;width:100%;font-size:.95em}.mxq .phelp .ptab th{text-align:left;font-weight:500;color:var(--muted);padding:.3em .5em;border-bottom:1px solid var(--border)}
-.mxq .phelp .ptab td{padding:.35em .5em;border-bottom:1px solid var(--grid);vertical-align:top}
-.mxq .phelp .exs{display:grid;grid-template-columns:repeat(auto-fill,minmax(11em,1fr));gap:.5em;margin-top:.4em}
-.mxq .phelp .ex{display:flex;flex-direction:column;gap:.3em;padding:.45em;border:1px solid var(--border);border-radius:.6em;background:var(--panel);color:var(--text);cursor:pointer;font:inherit;text-align:left}
-.mxq .phelp .ex:hover{border-color:var(--accent)}.mxq .phelp .ex svg{width:100%;height:auto;display:block}.mxq .phelp .ex b{font-weight:500;font-size:.92em}
-.mxq .stat span i{font:italic 1.35em/1 var(--serif);color:var(--accent);letter-spacing:.02em}.mxq .stat span i em{font-style:normal}
-.mxq .stat b{display:block;font:500 1.55em/1.1 var(--mono);margin-top:.3em;font-variant-numeric:tabular-nums}
-.mxq .stat b small{font-size:.6em;color:var(--muted);font-weight:400}
-.mxq .tabs{display:flex;gap:.2em;padding:.25em;border:1px solid var(--border);border-radius:.8em;background:var(--panel);margin:0 0 1.25em;overflow-x:auto;scrollbar-width:none;position:relative}
-.mxq .tabs .ind{position:absolute;top:.25em;bottom:.25em;left:0;width:0;border-radius:.6em;background:var(--panel2);box-shadow:inset 0 -2px 0 var(--accent);transition:transform .35s cubic-bezier(.2,.8,.2,1),width .35s cubic-bezier(.2,.8,.2,1)}
-.mxq .tabs button{flex:1;position:relative;background:none;border:0;padding:.55em .8em;border-radius:.6em;cursor:pointer;color:var(--muted);white-space:nowrap;font-size:.94em;transition:color .25s}
+.mxq .chi .c1{font:italic 25px var(--serif);fill:var(--text)}.mxq .chi .c2{font:13px var(--serif);fill:var(--text)}
+.mxq .qhead h2{margin:0;font:400 var(--fs)/1.25 var(--serif)}
+.mxq .qhead small{display:block;color:var(--muted);font-size:var(--fn);line-height:1.4}
+.mxq .stats{display:grid;grid-template-columns:repeat(3,1fr);margin:0 0 var(--q5)}
+.mxq .stat{min-width:0;overflow-wrap:anywhere;padding:0 var(--q4)}.mxq .stat:first-child{padding-left:0}.mxq .stat + .stat{border-left:1px solid var(--border)}
+.mxq .stat span{display:flex;justify-content:space-between;gap:var(--q2);color:var(--muted);font-size:var(--fn);line-height:1.4}
+.mxq .stat span i{font:italic var(--fi)/1 var(--serif)}.mxq .stat span i em{font-style:normal}
+.mxq .stat b{display:block;font:500 var(--fs)/1.25 var(--mono);margin-top:var(--q1);font-variant-numeric:tabular-nums}
+.mxq .stat b small{font-size:var(--fn);color:var(--muted);font-weight:400}
+/* schede */
+.mxq .tabs{display:flex;gap:var(--q1);padding:var(--q1);border:1px solid var(--border);border-radius:8px;background:var(--panel);margin:0 0 var(--q4);position:relative}
+.mxq .tabs .ind{position:absolute;top:var(--q1);bottom:var(--q1);left:0;width:0;border-radius:6px;background:var(--panel2);box-shadow:inset 0 -2px 0 var(--purple);transition:transform .35s cubic-bezier(.2,.8,.2,1),width .35s cubic-bezier(.2,.8,.2,1)}
+.mxq .tabs button{flex:1 1 auto;min-width:var(--hs);min-height:var(--hs);position:relative;background:none;border:0;padding:0 var(--q2);border-radius:6px;cursor:pointer;color:var(--muted);font-size:var(--fb);line-height:1.3;transition:color .25s}
 .mxq .tabs button.on{color:var(--text)}
-.mxq .tabs b{font:400 .78em var(--mono);color:var(--muted);margin-left:.4em}
-.mxq .box{border:1px solid var(--border);border-radius:1em;padding:1.25em;background:var(--panel)}
-.mxq .box + .box{margin-top:1em}
-.mxq h3{margin:0 0 .75em;font-size:1.02em;font-weight:500}
-.mxq .lbl{display:flex;align-items:baseline;gap:.5em;color:var(--muted);font-size:.82em;margin:1.15em 0 .55em}
-.mxq .lbl:first-child{margin-top:0}
-.mxq .lbl i{font:italic .95em var(--serif);color:var(--accent);opacity:.85}
-.mxq .chips{display:flex;flex-wrap:wrap;gap:.45em}
-.mxq .chip{display:inline-flex;align-items:center;gap:.5em;padding:.42em .75em;border-radius:.55em;border:1px solid var(--border);background:var(--panel);cursor:pointer;font-size:.9em;color:var(--text);text-align:left;transition:border-color .15s,background .15s}
-.mxq .chip i{font:400 .75em var(--mono);font-style:normal;color:var(--muted)}
-.mxq .chip u{text-decoration:none;font:400 .75em var(--mono);color:var(--muted)}
-.mxq .chip:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--border))}
-.mxq .chip.on{border-color:var(--accent);background:var(--accent-soft)}
-.mxq .chip.on u{color:var(--accent)}
-.mxq .seg{display:inline-flex;border:1px solid var(--border);border-radius:.6em;overflow:hidden;max-width:100%;overflow-x:auto}
-.mxq .seg button{background:var(--panel);border:0;padding:.45em .85em;cursor:pointer;color:var(--text);font:400 .88em var(--mono);white-space:nowrap}
-.mxq .seg button + button{border-left:1px solid var(--border)}
-.mxq .seg button.on{background:var(--accent-soft);box-shadow:inset 0 -2px 0 var(--accent)}
-.mxq .seg button:disabled{opacity:.35;cursor:default}
-.mxq .row{display:flex;align-items:center;gap:.75em;flex-wrap:wrap}
-.mxq .end{justify-content:flex-end}
-.mxq .btn{display:inline-flex;align-items:center;gap:.45em;border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:.6em;padding:.55em 1em;cursor:pointer;font-size:.94em;transition:border-color .15s,transform .15s}
-.mxq .btn:hover{border-color:var(--accent)}
-.mxq .btn:active{transform:scale(.97)}
-.mxq .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:500}
-:root[data-theme="dark"] .mxq .btn.pri{color:#1f1a2e}
+.mxq .tabs b{font:400 var(--fn) var(--mono);color:var(--muted);margin-left:var(--q2)}
+/* riquadri */
+.mxq .box{border:1px solid var(--border);border-radius:12px;padding:var(--q5);background:var(--panel)}
+.mxq .box + .box{margin-top:var(--q4)}
+.mxq h3{margin:0 0 var(--q2);font-size:var(--fi);line-height:1.3;font-weight:500}
+.mxq .note{color:var(--muted);font-size:var(--fn);line-height:1.5}
+.mxq .row{display:flex;align-items:center;gap:var(--q2);flex-wrap:wrap}
+.mxq .grow{flex:1;min-width:0}
+.mxq .end{justify-content:flex-end}.mxq .mid{justify-content:center}
+.mxq .empty{text-align:center;padding:var(--q7) var(--q4)}
+.mxq .empty .chi{margin:0 auto var(--q4)}
+.mxq .empty p{color:var(--muted);max-width:calc(420px*var(--ui,1));margin:var(--q2) auto var(--q5)}
+.mxq .empty p:last-child{margin-bottom:0}
+/* tasti: una sola altezza per riga. Col dito --h vale 44 */
+.mxq .btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--q2);min-height:var(--h);max-width:100%;border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:8px;padding:var(--q1) var(--q4);cursor:pointer;font-size:var(--fb);font-weight:500;line-height:1.3;white-space:normal;text-align:center;text-decoration:none;transition:background-color .15s,transform .15s}
+.mxq .btn:hover{background:var(--soft)}
+.mxq .btn:active{transform:translateY(1px)}
+.mxq .btn.pri{background:var(--btn,#b8511a);border-color:transparent;color:var(--btn-t,#fff)}
+:root[data-theme="dark"] .mxq .btn.pri{background:var(--btn,#f2914f);color:var(--btn-t,#1f1a2e)}
 .mxq .btn.danger{color:var(--ko)}.mxq .btn.danger:hover{border-color:var(--ko)}
-.mxq .btn.big{padding:.75em 1.4em;font-size:1em}
-.mxq .btn:disabled{opacity:.45;cursor:default}
-.mxq .note{color:var(--muted);font-size:.86em;line-height:1.5}
-.mxq .sum{display:flex;align-items:center;gap:1em;flex-wrap:wrap;margin-top:1.25em;padding-top:1em;border-top:1px dashed var(--border)}
-.mxq .sum .eq{font:400 .9em var(--mono);color:var(--muted)}
-.mxq .sum .eq b{color:var(--text);font-weight:500}
-.mxq .empty{text-align:center;padding:2.5em 1em}
-.mxq .empty .chi{margin:0 auto 1em;width:4.2em;height:4.2em}
-.mxq .empty p{color:var(--muted);max-width:30em;margin:.5em auto 1.25em}
-/* svolgimento */
-.mxq .run{max-width:52em;margin:0 auto}
-.mxq.running .qtext{font-size:1.2em}.mxq.running .opt{font-size:1.05em;padding:.95em 1.1em}
-.mxq .runtop{display:flex;align-items:center;gap:.9em;margin:0 0 .9em}
-.mxq .runtop .n{font:400 .9em var(--mono);color:var(--muted)}
-.mxq .runtop .n b{color:var(--text);font-weight:500}
-.mxq .clock{margin-left:auto;display:flex;align-items:center;gap:.5em;font:500 1.12em/1 var(--mono);font-variant-numeric:tabular-nums;padding:.35em .7em .35em .4em;border-radius:.6em;border:1px solid var(--border);background:var(--panel)}
-.mxq .clock svg{width:1.35em;height:1.35em;transform:rotate(-90deg)}
+.mxq .btn.big{padding-inline:var(--q5)}
+.mxq .btn:is(:disabled,[aria-disabled=true]){opacity:1;background:var(--panel2)!important;border-color:var(--border)!important;color:var(--muted)!important;box-shadow:none!important;cursor:default;transform:none}
+/* scelte: argomenti e valori. Tasti separati, così vanno a capo invece di scorrere di nascosto */
+.mxq .lbl{display:flex;align-items:baseline;gap:var(--q2);color:var(--muted);font-size:var(--fn);line-height:1.4;margin:var(--q4) 0 var(--q2)}
+.mxq .lbl:first-child{margin-top:0}
+.mxq .lbl i{font:italic var(--fi)/1 var(--serif)}
+.mxq :is(.chips,.seg){display:flex;flex-wrap:wrap;gap:var(--q2)}.mxq .seg{gap:var(--q1)}
+.mxq :is(.chip,.seg button){display:inline-flex;align-items:center;justify-content:center;gap:var(--q2);min-width:calc(var(--h) + var(--q1));min-height:var(--hs);padding:var(--q1) var(--q3);border-radius:8px;border:1px solid var(--border);background:var(--panel);cursor:pointer;font-size:var(--fb);line-height:1.3;color:var(--text);text-align:left;transition:border-color .15s,background .15s}
+.mxq .seg button{flex:none;white-space:nowrap}.mxq .seg.num button{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.mxq .chip :is(i,u){flex:none;text-decoration:none;font:400 var(--fn) var(--mono);font-style:normal;color:var(--muted)}
+.mxq :is(.chip,.seg button):hover:not(:disabled){background:var(--soft)}
+.mxq :is(.chip,.seg button).on{border-color:var(--purple);background:var(--purple-soft);box-shadow:none}
+.mxq .chip.on :is(i,u){color:var(--text)}
+.mxq .seg button:disabled{opacity:1;background:var(--panel2);color:var(--muted);border-style:dashed;cursor:default}
+.mxq .sum{display:flex;align-items:center;justify-content:space-between;gap:var(--q4);flex-wrap:wrap;margin-top:var(--q4);padding-top:var(--q4);border-top:1px solid var(--border)}
+.mxq .sum .eq{font:400 var(--fb) var(--mono);color:var(--muted)}
+.mxq .sum .eq b{color:var(--text)}
+/* svolgimento: Esci, numero e tempo restano fermi in alto; Consegna sta lontano da Avanti */
+.mxq .run{max-width:calc(760px*var(--ui,1));margin:0 auto}
+.mxq .run[inert]{opacity:.6;transition:opacity .2s .3s}
+.mxq .runtop{display:flex;flex-wrap:wrap;align-items:center;gap:var(--q3);margin:0 0 var(--q3)}
+.mxq .runtop .n{white-space:nowrap;font:400 var(--fb) var(--mono);color:var(--muted)}
+.mxq .runtop .n b{color:var(--text)}
+.mxq .clock{margin-left:auto;display:flex;align-items:center;gap:var(--q2);min-height:var(--h);font:500 var(--fi)/1 var(--mono);font-variant-numeric:tabular-nums;padding:0 var(--q3) 0 var(--q2);border-radius:8px;border:1px solid var(--border);background:var(--panel)}
+.mxq .clock>span{display:block}
+.mxq .clock svg{display:block;width:calc(20px*var(--ui,1));height:calc(20px*var(--ui,1));transform:rotate(-90deg)}
 .mxq .clock circle{fill:none;stroke-width:3.5}
-.mxq .clock .tr{stroke:var(--panel2)}.mxq .clock .fl{stroke:var(--accent);stroke-linecap:round;transition:stroke-dasharray .25s linear}
+.mxq .clock .tr{stroke:var(--panel2)}.mxq .clock .fl{stroke:var(--muted);stroke-linecap:round;transition:stroke-dasharray .25s linear}
 .mxq .clock.low{color:var(--ko);border-color:var(--ko)}.mxq .clock.low .fl{stroke:var(--ko)}
-.mxq .bar{height:3px;border-radius:2px;background:var(--panel2);overflow:hidden;margin:0 0 1.1em}
-.mxq .bar i{display:block;height:100%;background:var(--accent);transition:width .35s cubic-bezier(.2,.8,.2,1)}
-.mxq .qcard{border:1px solid var(--border);border-radius:1em;padding:1.4em 1.5em 1.5em;position:relative}
-.mxq .qtopic{color:var(--muted);font-size:.84em;margin:0 0 .75em;display:flex;gap:.6em;align-items:center;flex-wrap:wrap}
-.mxq .qtype{font:400 .72em var(--mono);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:.35em;padding:.1em .4em;text-transform:lowercase}
-.mxq .qno{position:absolute;top:1.1em;right:1.25em;font:400 .78em var(--mono);color:var(--muted)}
-.mxq .qtext{font-size:1.12em;line-height:1.6;margin:0 0 1.25em}
-.mxq .opts{display:grid;gap:.55em}
-.mxq .opts.vf{grid-template-columns:1fr 1fr}
-.mxq .opts.plots{grid-template-columns:1fr 1fr}
-.mxq .opt{display:flex;align-items:flex-start;gap:.8em;width:100%;text-align:left;padding:.8em .95em;border-radius:.75em;border:1px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer;font-size:1em;line-height:1.45;transition:border-color .15s,background .15s,transform .12s}
-.mxq .opt:hover{border-color:color-mix(in srgb,var(--accent) 60%,var(--border))}
-.mxq .opt:active{transform:scale(.985)}
-.mxq .opt .k{flex:none;min-width:1.7em;height:1.6em;border-radius:.4em;border:1px solid var(--border);display:grid;place-items:center;font:500 .78em var(--mono);color:var(--muted);margin-top:-.05em}
-.mxq .opt.on{border-color:var(--accent);background:var(--accent-soft)}
-.mxq .opt.on .k{background:var(--accent);border-color:var(--accent);color:#1f1a2e}
-.mxq .opts.vf .opt{justify-content:center;align-items:center;font-size:1.02em}
-.mxq .opts.plots .opt{flex-direction:column;gap:.4em;padding:.6em}
-.mxq .plot{display:block;width:100%;border-radius:.5em;border:1px solid var(--border);background-color:var(--panel);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:12px 12px}
+.mxq .qbar{--t:calc(100%/var(--n,10));height:6px;background:var(--border);overflow:hidden;margin:0 0 var(--q4);-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(var(--t) - 2px),transparent calc(var(--t) - 2px) var(--t));mask:repeating-linear-gradient(90deg,#000 0 calc(var(--t) - 2px),transparent calc(var(--t) - 2px) var(--t))}   /* una tacca per domanda (non .bar: in MILKeX Mobile è la barra in alto) */
+.mxq .qbar i{display:block;height:100%;background:var(--purple);transition:width .35s cubic-bezier(.2,.8,.2,1)}
+.mxq .qcard{border:1px solid var(--border);background:var(--panel);border-radius:12px;padding:var(--q5);position:relative}
+.mxq .qtopic{color:var(--muted);font-size:var(--fn);line-height:1.4;margin:0 0 var(--q3);padding-right:var(--q7);display:flex;gap:var(--q2);align-items:center;flex-wrap:wrap}
+.mxq .qtype{flex:none;font:400 var(--fn)/1.4 var(--mono);color:var(--muted);text-transform:lowercase}
+.mxq .qno{position:absolute;top:var(--q5);right:var(--q5);font:400 var(--fn)/1.4 var(--mono);color:var(--muted)}
+.mxq .qtext{font-size:var(--fi);line-height:1.5;margin:0 0 var(--q4);overflow-wrap:anywhere}
+/* durante il quiz la domanda è composta come sul foglio d'esame, nel carattere delle formule: si stacca dalle risposte, che restano in Geist */
+.mxq .qcard .qtext{font:400 var(--fs)/1.4 var(--serif);margin-bottom:var(--q5);max-width:62ch}.mxq .qcard .qtext .katex{font-size:1em}.mxq .qcard .qtext :is(b,strong){font-family:KaTeX_Main,var(--serif);font-weight:700}
+.mxq .katex-display{overflow:auto hidden;margin:var(--q2) 0}
+.mxq .opts{display:grid;gap:var(--q2)}
+.mxq .opts:is(.vf,.plots){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.mxq .opt{display:flex;align-items:flex-start;gap:var(--q3);width:100%;min-width:0;min-height:44px;text-align:left;padding:var(--q3) var(--q4);border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer;font-size:var(--fi);line-height:1.5;overflow-wrap:anywhere;transition:border-color .15s,background .15s,transform .12s}
+.mxq .opt:hover{background:var(--soft)}
+.mxq .opt:active{transform:translateY(1px)}
+.mxq .opt .k{flex:none;width:1.5em;height:1.5em;border-radius:4px;border:1px solid var(--border);display:grid;place-items:center;font:500 var(--fn) var(--mono);width:calc(24px*var(--ui,1));height:calc(24px*var(--ui,1));color:var(--muted)}
+.mxq .opt.on{border-color:var(--purple);background:var(--purple-soft)}
+.mxq .opt.on .k{background:var(--purple);border-color:var(--purple);color:var(--panel)}
+.mxq .opts.vf .opt{justify-content:center;align-items:center}
+.mxq .opts.vf .opt::before{content:"";flex:none;width:8px;height:8px;box-shadow:0 0 0 1px var(--muted)}.mxq .opts.vf .opt.on::before{background:var(--purple);box-shadow:none}
+.mxq .opts.plots .opt{flex-direction:column;gap:var(--q2);padding:var(--q2)}
+.mxq .nav{display:flex;flex-wrap:wrap;gap:var(--q1);margin:var(--q4) 0;max-height:calc(4.5*var(--hs) + 4*var(--q1));overflow-y:auto;overscroll-behavior:contain}   /* con molte domande scorre da solo: la quinta riga tagliata a metà fa capire che continua */
+.mxq .nav button{flex:none;width:var(--hs);height:var(--hs);padding:0;border-radius:6px;border:1px solid var(--border);background:var(--panel);color:var(--muted);cursor:pointer;font:400 var(--fn) var(--mono);transition:border-color .15s,background .15s}
+.mxq .nav button.done{background:var(--purple-soft);color:var(--text)}
+.mxq .nav button.cur{border-color:var(--purple);color:var(--text);box-shadow:inset 0 0 0 1px var(--purple)}
+.mxq .nav button:focus-visible{outline-offset:-2px}
+.mxq .hand{margin-left:auto}
+.mxq kbd{font:400 var(--fn) var(--mono);border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;padding:0 var(--q1);color:var(--muted)}
+/* grafici nelle risposte. Il disegno è largo 240 e si adatta al riquadro: i numeri dell'asse si ingrandiscono quando è stretto, per restare sopra i 12px */
+.mxq .plot{display:block;width:100%;container-type:inline-size;border-radius:6px;border:1px solid var(--border);background:var(--panel)}
+.mxq .opt .plot{border:0;background:none}
 .mxq .plot svg{display:block;width:100%;height:auto}
 .mxq .plot .ax{stroke:var(--muted);stroke-width:1;opacity:.45}
 .mxq .plot .pot{fill:var(--muted);opacity:.1}.mxq .plot .potl{fill:none;stroke:var(--muted);stroke-width:1.2;opacity:.55;stroke-dasharray:4 3}.mxq .plot .potf{fill:var(--muted);opacity:.55}
 .mxq .plot .wall{fill:var(--muted);opacity:.35}
-.mxq .plot text{font:9px var(--mono);fill:var(--muted);text-anchor:middle}
+.mxq .plot text{font:9px var(--mono);fill:var(--muted);text-anchor:middle;dominant-baseline:hanging}
+@container (max-width:319px){.mxq .plot text{font-size:12px}}
+@container (max-width:239px){.mxq .plot text{font-size:16px}}
+@container (max-width:179px){.mxq .plot text{font-size:21px}}
+@container (max-width:137px){.mxq .plot text{font-size:27px}}
 .mxq .plot .fn{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
 .mxq .plot.bad .fn{stroke:var(--ko)}.mxq .plot.good .fn{stroke:var(--ok)}
-.mxq .nav{display:flex;flex-wrap:wrap;gap:.35em;margin:1.1em 0}
-.mxq .nav button{width:2.1em;height:2.1em;border-radius:.45em;border:1px solid var(--border);background:var(--panel);color:var(--muted);cursor:pointer;font:400 .78em var(--mono);transition:border-color .15s,background .15s}
-.mxq .nav button.done{background:var(--panel2);color:var(--text)}
-.mxq .nav button.cur{border-color:var(--accent);color:var(--text);box-shadow:0 0 0 1px var(--accent)}
-.mxq kbd{font:400 .72em var(--mono);border:1px solid var(--border);border-bottom-width:2px;border-radius:.3em;padding:.02em .35em;color:var(--muted)}
-/* esito */
-.mxq .score{display:grid;grid-template-columns:auto 1fr;gap:1.6em;align-items:center}
-.mxq .ring{width:11.5em;height:11.5em;position:relative}
-.mxq .ring svg{width:100%;height:100%}
-.mxq .ring .arc{transition:stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1)}
-.mxq .ring div{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
-.mxq .ring b{display:block;font:500 2.3em/1 var(--mono)}
-.mxq .ring small{display:block;color:var(--muted);font:400 .78em var(--mono);margin-top:.2em}
-.mxq .verdict{font:500 1.45em/1.2 var(--serif);margin:0 0 .9em}
-.mxq .facts{display:grid;grid-template-columns:repeat(3,auto);gap:.15em 1.75em;justify-content:start}
-.mxq .facts span{color:var(--muted);font-size:.78em}
-.mxq .facts b{font:500 1.15em var(--mono)}
-.mxq .chi2{margin-top:1.1em;padding:.8em .95em;border-radius:.7em;border:1px solid var(--border);background:var(--panel);font-size:.9em;line-height:1.55}
-.mxq .chi2 .f{display:flex;flex-wrap:wrap;align-items:center;gap:.4em 1em;margin-bottom:.35em;font-size:1em}
-.mxq .chi2 .pv{font:500 .85em var(--mono);padding:.12em .45em;border-radius:.35em;background:var(--panel2)}
+/* esito: prima il voto, poi i cento studenti che tirano a caso (voteFig) */
+.mxq .score{display:grid;grid-template-columns:calc(232px*var(--ui,1)) minmax(0,1fr);gap:var(--q6);align-items:start}
+.mxq .vote b{font:500 calc(36px*var(--ui,1))/1.1 var(--mono);font-variant-numeric:tabular-nums}
+.mxq .vote small{font:400 var(--fi) var(--mono);color:var(--muted)}
+.mxq .hist{margin:0;min-width:0}
+.mxq .hist figcaption{color:var(--muted);font-size:var(--fb);line-height:1.5;margin:0 0 var(--q3)}
+.mxq .hplot{font-size:var(--fn);height:calc(216px*var(--ui,1))}   /* altezza fissa: il disegno arriva quando si conosce la larghezza e la pagina non salta */
+.mxq .hplot svg{display:block;overflow:visible}
+.mxq .hplot :is(path,rect,line){shape-rendering:crispEdges}
+.mxq .hplot path{fill:color-mix(in srgb,var(--muted) 72%,var(--panel))}.mxq .hplot .su{fill:var(--purple)}.mxq .hplot .tu{fill:var(--accent)}
+.mxq .hplot .bs{fill:var(--border)}
+.mxq .hplot line{stroke:var(--muted);stroke-dasharray:4 4}
+.mxq .hplot text{font:400 var(--fn) var(--mono);fill:var(--muted);text-anchor:middle;font-variant-numeric:tabular-nums}
+.mxq .hplot text.w{font-family:inherit}.mxq .hplot text.io.w{font-size:var(--fb)}
+.mxq .hplot text.io{font-weight:500;fill:var(--accent-text,var(--accent));stroke:var(--panel);stroke-width:6px;paint-order:stroke}
+.mxq .hplot.nasce path{animation:mxqFade .2s ease both;animation-delay:calc(var(--i)*14ms)}
+@keyframes mxqFade{from{opacity:0}}
+.mxq .verdict{font:400 var(--fs)/1.25 var(--serif);margin:var(--q1) 0 var(--q4)}
+.mxq .facts{display:flex;flex-wrap:wrap;gap:var(--q2) var(--q5)}
+.mxq .facts span{display:block;color:var(--muted);font-size:var(--fn);line-height:1.4}
+.mxq .facts b{font:500 var(--fi)/1.3 var(--mono);font-variant-numeric:tabular-nums}
+.mxq .chi2{margin-top:var(--q4);padding-top:var(--q4);border-top:1px solid var(--border)}
+.mxq .chi2 .f{display:flex;flex-wrap:wrap;align-items:center;gap:var(--q2) var(--q4);margin-bottom:var(--q1)}
+.mxq .chi2 .pv{font:500 var(--fb)/1.4 var(--mono)}
 .mxq .chi2 .pv.sig{color:var(--ok)}
-.mxq .rv{border:1px solid var(--border);border-radius:.85em;padding:1em 1.1em;background:var(--panel)}
-.mxq .rv + .rv{margin-top:.6em}
-.mxq .rv .qtext{font-size:1em;margin:.1em 0 .75em}
-.mxq .rvh{display:flex;align-items:center;gap:.5em;font-size:.8em;color:var(--muted);margin-bottom:.4em;flex-wrap:wrap}
-.mxq .rvh .tag{font:500 .72em var(--mono);padding:.08em .4em;border-radius:.3em;text-transform:lowercase}
-.mxq .rvh .tag.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
-.mxq .rvh .tag.ko{color:var(--ko);background:color-mix(in srgb,var(--ko) 14%,transparent)}
-.mxq .dot{width:.55em;height:.55em;border-radius:50%;flex:none;background:var(--muted)}
-.mxq .dot.ok{background:var(--ok)}.mxq .dot.ko{background:var(--ko)}
-.mxq .ans{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.45em .9em;font-size:.96em;align-items:start}
-.mxq .ans em{font:normal .74em var(--mono);color:var(--muted);text-transform:lowercase;padding-top:.3em}
+/* revisione */
+.mxq .rv{border:1px solid var(--border);border-radius:8px;padding:var(--q4);background:var(--panel)}
+.mxq .rv + .rv{margin-top:var(--q2)}
+.mxq .rv .qtext{font-size:var(--fb);margin:0 0 var(--q3)}
+.mxq .rvh{display:flex;align-items:center;gap:var(--q2);font-size:var(--fn);line-height:1.4;color:var(--muted);margin-bottom:var(--q2);flex-wrap:wrap}
+.mxq .rvh .tag{margin:0;padding:0;background:none;font:500 var(--fn)/1.4 var(--mono);text-transform:lowercase;color:var(--ok)}.mxq .rvh .tag.ko{color:var(--ko)}
+.mxq :is(.tag.ok,.ans .good:not(.plot))::before{content:"";display:inline-block;width:1.15em;height:1.15em;margin-right:.35em;vertical-align:-.2em;background:currentColor;-webkit-mask:var(--tick) 50%/contain no-repeat;mask:var(--tick) 50%/contain no-repeat}
+.mxq :is(.tag.ko,.ans .bad:not(.plot))::before{content:"\\2212";margin-right:.35em;font:500 1em var(--mono)}
+.mxq .dot{width:8px;height:8px;flex:none;box-shadow:inset 0 0 0 1px var(--muted)}.mxq .dot.ok{background:var(--ok);box-shadow:none}   /* pieno = sufficiente, vuoto = no */
+.mxq .ans{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--q2) var(--q3);align-items:baseline;overflow-wrap:anywhere}
+.mxq .ans em{font:normal var(--fn) var(--mono);color:var(--muted);text-transform:lowercase}
 .mxq .ans .bad{color:var(--ko)}
-.mxq .ans .good{color:var(--ok)}
-.mxq .ans .plot{max-width:15em}
-.mxq .why{margin-top:.8em;padding:.75em .9em;border-left:2px solid var(--accent);background:var(--panel2);border-radius:0 .55em .55em 0;font-size:.94em;line-height:1.6}
-.mxq .why small{display:block;color:var(--muted);font:400 .74em var(--mono);margin-top:.45em}
-.mxq .rvx{margin-left:auto;background:none;border:0;color:var(--muted);cursor:pointer;font-size:.78em;text-decoration:underline}
-.mxq details.rv summary{cursor:pointer;list-style:none;display:flex;gap:.75em;align-items:center;flex-wrap:wrap}
+.mxq .ans .good{color:var(--ok);font-weight:500}
+.mxq .ans .plot{max-width:calc(240px*var(--ui,1))}
+.mxq .why{position:relative;margin-top:var(--q3);padding:var(--q3) var(--q4) var(--q3) 32px;background:var(--panel2);border-radius:8px}
+.mxq .why::before{content:"";position:absolute;left:12px;top:calc(var(--q3) + .75em - 4px);width:8px;height:8px;background:var(--purple)}
+.mxq .why small{display:block;color:var(--muted);font:400 var(--fn)/1.4 var(--mono);margin-top:var(--q2)}
+.mxq details.rv{padding-block:0}
+.mxq details.rv summary{cursor:pointer;list-style:none;display:flex;gap:var(--q3);align-items:center;min-height:44px;margin:0 calc(-1*var(--q4));padding:var(--q2) var(--q4);border-radius:8px}
 .mxq details.rv summary::-webkit-details-marker{display:none}
-.mxq details.rv[open] summary{margin-bottom:.8em}
-.mxq .att b{font-weight:500}
-.mxq .att .v{margin-left:auto;font:500 1.1em var(--mono)}
-.mxq .chart{display:flex;align-items:flex-end;gap:4px;height:5.5em;margin:.4em 0 .5em;position:relative;border-bottom:1px solid var(--border)}
-.mxq .chart .th{position:absolute;left:0;right:0;border-top:1px dashed color-mix(in srgb,var(--accent) 50%,transparent)}
-.mxq .chart .th span{position:absolute;right:0;top:-1.05em;font:400 .68em var(--mono);color:var(--accent)}
-.mxq .chart i{flex:1;max-width:1.5em;background:color-mix(in srgb,var(--text) 22%,transparent);border-radius:3px 3px 0 0;min-height:3px;transform-origin:bottom;animation:mxqGrow .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*30ms)}
-.mxq .chart i.last{background:var(--accent)}
+.mxq details.rv summary:hover{background:var(--panel2)}
+.mxq details.rv summary::after{content:"";flex:none;width:7px;height:7px;margin:-4px 2px 0 0;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.mxq details.rv[open] summary::after{transform:rotate(225deg);margin-top:4px}
+.mxq details.rv[open]{padding-bottom:var(--q4)}
+.mxq details.rv[open] summary{margin-bottom:var(--q2)}
+.mxq .att .v{margin-left:auto;font:500 var(--fi) var(--mono);font-variant-numeric:tabular-nums}
+/* una tacca ogni 3 voti: il 18 cade tra la sesta e la settima. Viola dalla sufficienza in su, come nell'istogramma */
+.mxq .trend{max-width:max(calc(240px*var(--ui,1)),calc(var(--n)*36px + 32px))}
+.mxq .chart{--c:calc(10px*var(--ui,1));display:flex;align-items:flex-end;gap:4px;height:calc(10*var(--c));margin:var(--q4) 0 var(--q2);padding-right:32px;position:relative;border-bottom:1px solid var(--border)}
+.mxq .chart .th{position:absolute;left:0;right:0;border-top:1px dashed var(--muted)}
+.mxq .chart .th span{position:absolute;right:0;bottom:1px;font:400 var(--fn)/1.2 var(--mono);color:var(--muted)}
+.mxq .chart i{flex:1;max-width:32px;background:color-mix(in srgb,var(--muted) 72%,var(--panel));min-height:3px;-webkit-mask:repeating-linear-gradient(0deg,#000 0 calc(var(--c) - 2px),transparent calc(var(--c) - 2px) var(--c));mask:repeating-linear-gradient(0deg,#000 0 calc(var(--c) - 2px),transparent calc(var(--c) - 2px) var(--c));transform-origin:bottom;animation:mxqGrow .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*30ms)}
+.mxq .chart i.su{background:var(--purple)}
 @keyframes mxqGrow{from{transform:scaleY(0)}to{transform:none}}
-.mxq .axis{display:flex;justify-content:space-between;color:var(--muted);font:.72em var(--mono)}
-.mxq .gap{display:grid;grid-template-columns:2.6em minmax(0,1fr) 8em 3em;gap:.75em;align-items:center;padding:.55em 0;border-top:1px solid var(--border)}
-.mxq .gap:first-of-type{border-top:0}
-.mxq .gap .no{font:400 .8em var(--mono);color:var(--muted)}
+.mxq .axis{display:flex;justify-content:space-between;color:var(--muted);font:400 var(--fn)/1.4 var(--mono)}
+.mxq .gap{display:grid;grid-template-columns:calc(40px*var(--ui,1)) minmax(0,1fr) calc(128px*var(--ui,1)) calc(40px*var(--ui,1));gap:var(--q3);align-items:center;padding:var(--q2) 0;border-top:1px solid var(--border)}
+.mxq .note + .gap{border-top:0;margin-top:var(--q2)}
+.mxq .gap .no{font:400 var(--fn) var(--mono);color:var(--muted)}
 .mxq .gap .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mxq .gap .tr{height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}
-.mxq .gap .tr i{display:block;height:100%;background:color-mix(in srgb,var(--text) 35%,transparent)}
+.mxq .gap .tr{height:8px;background:var(--border);overflow:hidden;-webkit-mask:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px);mask:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px)}
+.mxq .gap .tr i{display:block;height:100%;background:var(--muted)}
 .mxq .gap .tr i.weak{background:var(--ko)}
-.mxq .gap b{text-align:right;font:500 .88em var(--mono)}
-.mxq .grp{margin:1.5em 0 .6em;font-size:.95em;font-weight:500;display:flex;gap:.5em;align-items:baseline}
-.mxq .grp i{font:400 .76em var(--mono);font-style:normal;color:var(--muted)}
+.mxq .gap b{text-align:right;font:500 var(--fn) var(--mono)}
+.mxq .grp{margin:var(--q5) 0 var(--q2);font-weight:500;display:flex;gap:var(--q2);align-items:baseline}
+.mxq .row .grp{margin:0}
+.mxq .grp i{font:400 var(--fn) var(--mono);font-style:normal;color:var(--muted)}
 /* consigli di studio */
-.mxq .adv{border-color:color-mix(in srgb,var(--accent) 40%,var(--border))}
-.mxq .adv h3{display:flex;align-items:center;gap:.55em}
-.mxq .adv h3 i{font:italic 1.05em var(--serif);color:var(--accent)}
-.mxq .adv .note{margin:-.35em 0 .7em}
-.mxq .sec{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto 1.2em;gap:.8em;align-items:center;width:100%;text-align:left;padding:.7em .75em;margin:0 -.75em;border:0;border-radius:.6em;background:none;color:var(--text);font-size:.95em;cursor:default}
+.mxq .adv h3{display:flex;align-items:baseline;gap:var(--q2)}
+.mxq .adv h3 i{font:italic var(--fi) var(--serif);color:var(--muted)}
+.mxq .adv .note{margin:0 0 var(--q2)}
+.mxq .sec{display:grid;grid-template-columns:calc(40px*var(--ui,1)) minmax(0,1fr) auto 1em;gap:var(--q3);align-items:center;width:100%;min-height:44px;text-align:left;padding:var(--q2) var(--q3);margin:0 calc(-1*var(--q3));border:0;border-radius:8px;background:none;color:var(--text);font-size:var(--fb);line-height:1.4;cursor:default}
 .mxq .sec + .sec{border-top:1px solid var(--border);border-radius:0}
-.mxq button.sec.go{cursor:pointer;width:calc(100% + 1.5em)}
-.mxq button.sec.go:hover{background:var(--panel2);border-radius:.6em}
+.mxq button.sec.go{cursor:pointer;width:calc(100% + 2*var(--q3))}
+.mxq button.sec.go:hover{background:var(--panel2);border-radius:8px}
 .mxq button.sec.go:hover + .sec{border-top-color:transparent}
-.mxq .sec .no{font:500 .85em var(--mono);color:var(--accent)}
+.mxq .sec .no{font:400 var(--fn) var(--mono);color:var(--muted)}
 .mxq .sec .t{min-width:0}
-.mxq .sec .t small{display:block;color:var(--muted);font-size:.78em;margin-top:.12em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mxq .sec .c{font:400 .78em var(--mono);color:var(--ko);white-space:nowrap}
-.mxq .sec .ar{color:var(--muted);font-size:1.1em;line-height:1;transition:transform .15s}
-.mxq button.sec.go:hover .ar{transform:translateX(3px);color:var(--accent)}
+.mxq .sec .t small{display:block;color:var(--muted);font-size:var(--fn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mxq .sec .c{font:400 var(--fn) var(--mono);color:var(--text);white-space:nowrap}
+.mxq .sec .ar{color:var(--muted);transition:transform .15s}
+.mxq button.sec.go:hover .ar{transform:translateX(3px);color:var(--purple)}
 /* sezione Domande */
-.mxq .qtools{display:flex;gap:.6em;flex-wrap:wrap;align-items:center;margin:0 0 1em}
-.mxq .qtools input,.mxq .qtools select,.mxq .qf input,.mxq .qf select,.mxq .qf textarea{font:inherit;font-size:.92em;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:.55em;padding:.5em .7em}
-.mxq .qtools input{flex:1;min-width:12em}
-.mxq .qtools select{max-width:18em}
-.mxq .qrow{border:1px solid var(--border);border-radius:.8em;background:var(--panel);margin-top:.5em;overflow:hidden}
-.mxq .qrow>.h{display:grid;grid-template-columns:3em auto minmax(0,1fr) auto;gap:.75em;align-items:center;padding:.7em .9em;cursor:pointer}
-.mxq .qrow>.h:hover{background:var(--panel2)}
-.mxq .qrow .no{font:400 .8em var(--mono);color:var(--muted)}
-.mxq .qrow .t{min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.45}
-.mxq .qrow .ed{font-size:.8em;color:var(--muted)}
-.mxq .qrow.open{border-color:var(--accent)}
-.mxq .qf{padding:1em;border-top:1px solid var(--border);display:grid;gap:.8em;animation:mxqIn .3s cubic-bezier(.2,.8,.2,1) both}
-.mxq .qf label{display:grid;gap:.3em;font-size:.82em;color:var(--muted)}
-.mxq .qf textarea{min-height:4.5em;resize:vertical;line-height:1.45;font-family:var(--mono);font-size:.86em}
-.mxq .qf .two{display:grid;grid-template-columns:1fr 1fr;gap:.8em}
-.mxq .qf .oo{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.45em .6em;align-items:center}
-.mxq .qf .oo input[type=radio]{accent-color:var(--accent);width:1.1em;height:1.1em}
-.mxq .qf .oo input[type=text]{font-family:var(--mono);font-size:.86em}
-.mxq .qf .pv{border:1px dashed var(--border);border-radius:.7em;padding:.9em}
-.mxq .qf .pv .qtext{margin-bottom:.6em}
+.mxq .qtools{display:flex;gap:var(--q2);flex-wrap:wrap;align-items:center;margin:0 0 var(--q2)}
+.mxq :is(.qtools,.qf) :is(input:not([type=radio]),select,textarea){min-width:0;height:var(--h);font:inherit;font-size:var(--fb);color:var(--text);background-color:var(--panel);border:1px solid var(--line-2,var(--border));border-radius:8px;padding:0 var(--q3)}
+.mxq :is(.qtools,.qf) ::placeholder{color:var(--muted);opacity:1}
+.mxq :is(.qtools,.qf) :is(input:not([type=radio]),select,textarea):focus{outline:2px solid var(--purple);outline-offset:-1px}
+.mxq .qf [aria-invalid=true]{border-color:var(--ko)}
+.mxq .qtools input{flex:1 1 calc(200px*var(--ui,1))}
+.mxq .qtools select{flex:0 1 auto;max-width:calc(280px*var(--ui,1));text-overflow:ellipsis}
+.mxq .qrow{border:1px solid var(--border);border-radius:8px;background:var(--panel);margin-top:var(--q2)}
+.mxq .qrow>.h{display:grid;grid-template-columns:calc(40px*var(--ui,1)) calc(80px*var(--ui,1)) minmax(0,1fr) auto;gap:var(--q3);align-items:center;width:100%;min-height:44px;padding:var(--q2) var(--q4);border:0;border-radius:7px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.mxq .qrow>.h:hover{background:var(--panel2)}.mxq .qrow>.h:focus-visible{outline-offset:-2px}
+.mxq .qrow .qtype{justify-self:start}
+.mxq .qrow .no{font:400 var(--fn) var(--mono);color:var(--muted)}
+.mxq .qrow .t{min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.5}
+.mxq .qrow .ed{font-size:var(--fn);color:var(--muted)}
+.mxq .qrow.open{border-color:var(--purple)}
+/* con un modulo aperto il principale è Salva, non "Nuova domanda" */
+.mxq div:has(>div>.qrow.open)>.qtools .btn.pri{background:var(--panel)!important;border-color:var(--border)!important;color:var(--text)!important;box-shadow:none!important}
+.mxq div:has(>div>.qrow.open)>.qtools .btn.pri:hover{background:var(--soft)!important}
+.mxq .qf{padding:var(--q4);border-top:1px solid var(--border);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--q4);animation:mxqIn .3s cubic-bezier(.2,.8,.2,1) both}
+.mxq .qf:first-child{border-top:0}
+.mxq .qf :is(.fl,fieldset){display:grid;grid-template-columns:minmax(0,1fr);gap:var(--q1);min-width:0;margin:0;padding:0;border:0}
+.mxq .qf :is(.fl>span,legend){padding:0;font-size:var(--fn);line-height:1.4;color:var(--muted)}
+.mxq .qf legend{margin-bottom:var(--q1)}
+.mxq .qf .fl>*{width:100%}
+.mxq .qf textarea{min-height:calc(76px*var(--ui,1));height:auto;padding:var(--q2) var(--q3);resize:vertical;line-height:1.5}
+.mxq .qf :is(textarea,.oo input:not([type=radio])){font-family:var(--mono)}
+.mxq .qf .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--q4)}
+.mxq .qf .oo{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--q1) var(--q1);align-items:center}
+.mxq .qf .oo.vf{grid-template-columns:auto;justify-content:start}
+.mxq .qf .oo label{display:flex;align-items:center;gap:var(--q2);min-width:calc(var(--h) + var(--q2));min-height:var(--h);padding-right:var(--q2);font-size:var(--fb);color:var(--text);cursor:pointer}
+.mxq .qf .oo input[type=radio]{-webkit-appearance:none;appearance:none;display:grid;place-items:center;flex:none;width:16px;height:16px;margin:0;border:1px solid var(--muted);border-radius:50%;background:var(--panel);cursor:pointer}
+.mxq .qf .oo input[type=radio]:checked{border-color:var(--purple)}.mxq .qf .oo input[type=radio]:checked::before{content:"";width:8px;height:8px;background:var(--purple)}
+.mxq .qf .pv{border:1px solid var(--border);border-radius:8px;padding:var(--q4)}
 .mxq .qf .pv .opts{pointer-events:none}
+.mxq .qf .err{color:var(--danger-text,var(--ko))}.mxq .qf .err:empty{display:none}
+/* guida ai grafici, dentro il modulo */
+.mxq .phelp{border:1px solid var(--border);border-radius:8px;padding:0 var(--q4);color:var(--muted)}
+.mxq .phelp summary{cursor:pointer;color:var(--purple);font-weight:500;padding:var(--q2) 0}
+.mxq .phelp :is(p,ul,.steps){margin:var(--q2) 0}.mxq .phelp li{margin:var(--q1) 0}.mxq .phelp :is(ul,.steps){padding-left:var(--q5)}
+.mxq .phelp code{font:400 var(--fn) var(--mono);color:var(--text);background:var(--panel2);padding:1px var(--q1);border-radius:4px;overflow-wrap:anywhere}
+.mxq .phelp .steps b{color:var(--text)}
+.mxq .phelp .lbl2{margin:var(--q4) 0 var(--q2);color:var(--text);font-weight:500}
+.mxq .phelp .ptab{border-collapse:collapse;width:100%;font-size:var(--fn);line-height:1.5}.mxq .phelp .ptab th{text-align:left;font-weight:500;color:var(--muted);padding:var(--q1) var(--q2) var(--q1) 0;border-bottom:1px solid var(--border)}
+.mxq .phelp .ptab td{padding:var(--q1) var(--q2) var(--q1) 0;border-bottom:1px solid var(--border);vertical-align:top}
+.mxq .phelp .exs{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(136px*var(--ui,1)),1fr));gap:var(--q2)}
+.mxq .phelp .ex{display:flex;flex-direction:column;gap:var(--q1);padding:var(--q2);border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer;font:inherit;font-size:var(--fn);line-height:1.4;text-align:left}
+.mxq .phelp .ex:hover{background:var(--soft)}
+/* conferma: le classi modal… prendono l'aspetto delle finestre comuni; qui c'è solo ciò che in MILKeX Mobile manca */
+.mxask{z-index:9999}
+.mxask .modal{width:min(calc(420px*var(--ui,1)),100% - 32px);max-height:calc(100% - 32px);color:var(--text)}
+.mxask p{margin:0;font-size:var(--fb);line-height:1.5}
+.mxask .mfoot{flex-wrap:wrap;gap:var(--q3)}
+.mxask .btn{min-width:calc(88px*var(--ui,1));min-height:var(--h);border-radius:8px;font-size:var(--fb);font-weight:500}
+.mxask .btn.primary{background:var(--btn);color:var(--btn-t);border-color:transparent}
+.mxask .btn.danger.solid{background:#c0392b;color:#fff;border-color:transparent}
+.mxask .modal:focus{outline:none}
+/* avviso di riserva, se la pagina non ha il suo */
+.mxq.flash{position:fixed;left:16px;right:16px;bottom:24px;z-index:9999;width:fit-content;padding:var(--q2) var(--q4);border-radius:8px;background:var(--text);color:var(--bg)}
 @media (max-width:640px){
-  .mxq .qf .two{grid-template-columns:1fr}.mxq .qrow>.h{grid-template-columns:2.4em minmax(0,1fr) auto}.mxq .qrow>.h .qtype{display:none}
-  .mxq .stats{gap:.5em}.mxq .stat{padding:.65em .7em}.mxq .stat b{font-size:1.25em}
-  .mxq .box{padding:1em}.mxq .qcard{padding:1.1em 1.05em 1.15em}.mxq .qtext{font-size:1.04em}
-  .mxq .score{grid-template-columns:1fr;justify-items:center;text-align:center}.mxq .facts{justify-content:center}
-  .mxq .gap{grid-template-columns:2.2em minmax(0,1fr) 4em 2.6em;gap:.5em}
-  .mxq .opts.plots{gap:.45em}.mxq .opts.plots .opt{padding:.45em}
-  .mxq .sec{grid-template-columns:2.7em minmax(0,1fr) auto 1em;gap:.55em}
-  .mxq .hidem{display:none}
+  .mxq :is(.box,.qcard){padding:var(--q4)}.mxq .qno{top:var(--q4);right:var(--q4)}.mxq .empty{padding-block:var(--q6)}
+  .mxq .stat{padding-inline:var(--q3)}.mxq .stat:first-child{padding-left:0}
+  .mxq .qf .two{grid-template-columns:minmax(0,1fr)}.mxq .qrow>.h{grid-template-columns:calc(36px*var(--ui,1)) minmax(0,1fr) auto;gap:var(--q2);padding-inline:var(--q3)}.mxq .qrow>.h .qtype{display:none}
+  .mxq .score{grid-template-columns:minmax(0,1fr);gap:var(--q5)}
+  .mxq .gap{grid-template-columns:calc(28px*var(--ui,1)) minmax(0,1fr) calc(56px*var(--ui,1)) calc(36px*var(--ui,1));gap:var(--q2)}
+  .mxq .sec{grid-template-columns:calc(32px*var(--ui,1)) minmax(0,1fr) auto 1em;gap:var(--q2)}
+  .mxq .qtools input{flex-basis:100%}.mxq .qtools select{flex:1 1 calc(130px*var(--ui,1))}
+}
+/* telefono stretto: nelle schede il conteggio va sotto il nome */
+@media (max-width:480px){
+  .mxq .tabs button{padding:var(--q1) 2px}.mxq .tabs b{display:block;margin:0;line-height:1.3}
+  .mxq .runtop .n,.mxq .sum .eq{font-size:var(--fn)}.mxq .sum{flex-wrap:nowrap}.mxq .sum .btn{flex:none}
+  .mxq .run .btn{padding-inline:var(--q3)}.mxq .seg button{padding-inline:var(--q2)}.mxq .stat{padding-inline:var(--q2)}.mxq .stat span{gap:var(--q1)}
+}
+@media (max-width:640px),(pointer:coarse){.mxq .hidem{display:none}}
+@media (max-width:760px),(pointer:coarse){
+  .mxq,.mxask{--h:44px;--hs:44px}.mxq .nav{max-height:calc(2.5*var(--hs) + 2*var(--q1))}   /* due righe e mezza: Consegna resta vicino */
+  .mxq :is(.qtools,.qf) :is(input:not([type=radio]),select,textarea){font-size:max(16px,var(--fi))}   /* sotto i 16px iPhone ingrandisce la pagina */
+  .mxq .phelp summary{padding:var(--q3) 0}
+  /* Inizia il test resta in vista sotto le scelte, che scorrono. Solo in MILKeX: nell'app del telefono il foglio ha un margine in fondo e la striscia resterebbe sollevata */
+  .mxq.pag .sum{position:sticky;bottom:0;z-index:1;margin:var(--q4) calc(-1*var(--q4)) calc(-1*var(--q4));padding:var(--q3) var(--q4) calc(var(--q3) + env(safe-area-inset-bottom));background:var(--panel);border-radius:0 0 12px 12px}
 }`;
 
+  const CSS_ID = x => window.CSS && window.CSS.escape ? window.CSS.escape(x) : x;
   const css = () => { if (!document.getElementById("mxq-css")) document.head.append(el("style", { id: "mxq-css" }, CSS)); };
   // per l'anteprima delle domande generate (ai.html): un'opzione-grafico già disegnata, o null se è testo
-  window.MX_QUIZ_PLOT = o => { if (!isPlot(o)) return null; css(); return el("span", { class: "mxq", style: "display:block;max-width:15em;margin:0;padding:0" }, el("span", { class: "plot", html: plotSvg(o) })); };
+  window.MX_QUIZ_PLOT = o => { if (!isPlot(o)) return null; css(); return el("span", { class: "mxq", style: "display:block;max-width:calc(240px*var(--ui,1));margin:0;padding:0" }, el("span", { class: "plot", html: plotSvg(o) })); };
+  window.MX_CHI_CASO = { caso, cento };   // per le prove
   window.MX_CHI = function (root, src) {
     css();
     let Q = [], R = [], tab = "new", timer = 0, view = { tab: "new" };
@@ -377,9 +465,9 @@
     const savePref = () => { try { localStorage.setItem("mxq.pref", JSON.stringify(pref)); } catch { } };
     pref.count = pref.count || 10; pref.secs = pref.secs || 45; pref.types = pref.types || "all";
     let picked = new Set();   // argomenti scelti (vuoto = tutto il programma)
-    const box = el("div", { class: "mxq" });
+    const box = el("div", { class: "mxq" + (src.compact ? " pag" : "") });
     root.replaceChildren(box);
-    const chiBadge = () => el("div", { class: "chi paper", html: CHI });
+    const chiBadge = () => el("div", { class: "chi", html: CHI });
 
     // stato della schermata, per tornarci dopo aver aperto gli appunti
     const SK = "mxq.state." + (src.key || location.pathname);
@@ -390,11 +478,15 @@
       }
       return document.scrollingElement || document.documentElement;
     }
+    const focusOn = x => { if (!x) return; if (!x.matches("button,a,input,select,textarea")) x.tabIndex = -1; x.focus({ preventScroll: true }); };
     const toTop = () => { const s = scroller(); s && s.scrollTo && s.scrollTo({ top: 0 }); };
     // mette le schermate nel riquadro con l'animazione di MILKeX (dir < 0: torna indietro)
-    function paint(nodes) {
+    // focus: se era in ciò che sparisce, passa a "to" (o alla scheda aperta, o al titolo), altrimenti da tastiera si ripartirebbe da capo
+    function paint(nodes, to) {
+      const had = box.contains(document.activeElement);
       shell = null; box.classList.remove("running");
       box.replaceChildren(...nodes.filter(Boolean));
+      if (had || to) focusOn(to || box.querySelector("[role=tab][aria-selected=true],h2,h3"));
       [...box.children].forEach((c, i) => c.style.setProperty("--i", Math.min(i, 8)));
       box.classList.remove("in"); void box.offsetWidth; box.classList.add("in");
     }
@@ -433,24 +525,32 @@
     function tabsEl() {
       const ind = el("span", { class: "ind" });
       const t = el("div", { class: "tabs", role: "tablist" }, ind, ...tabList().map(([k, l, n]) =>
-        el("button", { class: tab === k ? "on" : null, role: "tab", "data-k": k, onclick: () => { if (tab === k) return; const d = TABS.indexOf(k) - TABS.indexOf(tab); tab = k; render(d); } }, l, n ? el("b", {}, String(n)) : null)));
+        el("button", { class: tab === k ? "on" : null, type: "button", role: "tab", id: "mxq-t-" + k, "aria-controls": "mxq-pane", "aria-selected": String(tab === k), tabindex: tab === k ? "0" : "-1", "data-k": k,
+          onclick: () => { if (tab === k) return; const d = TABS.indexOf(k) - TABS.indexOf(tab); tab = k; render(d); } }, l, n ? el("b", {}, String(n)) : null)));
+      t.addEventListener("keydown", e => {
+        const L = [...t.querySelectorAll("button")], i = L.indexOf(document.activeElement);
+        const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: L.length - 1 }[e.key];
+        if (i < 0 || j == null || e.ctrlKey || e.altKey || e.metaKey) return;
+        e.preventDefault(); const x = L[(j + L.length) % L.length]; x.focus(); x.click();
+      });
       return t;
     }
     function moveInd(anim) {
       if (!shell) return;
       const b = shell.tabs.querySelector(`button[data-k="${tab}"]`), ind = shell.tabs.querySelector(".ind"); if (!b || !ind) return;
-      shell.tabs.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+      shell.tabs.querySelectorAll("button").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; });
       if (!anim) ind.style.transition = "none";
       ind.style.width = b.offsetWidth + "px"; ind.style.transform = `translateX(${b.offsetLeft}px)`;
       if (!anim) { void ind.offsetWidth; ind.style.transition = ""; }
     }
+    const panel = (cls, v) => el("div", { class: cls, id: "mxq-pane", role: "tabpanel", "aria-labelledby": "mxq-t-" + tab }, v);
     function render(dir = 0) {
       clearInterval(timer);
       view = { tab };
       if (!Q.length && tab !== "edit") { shell = null; return paint([src.compact ? null : headEl(), emptyState()]); }
       const v = tab === "res" ? resultsView() : tab === "err" ? errorsView() : tab === "edit" ? editView() : newView();
       if (!shell || !shell.tabs.isConnected || !dir) {
-        const pane = el("div", { class: "pane" }, v), holder = el("div", { class: "panes" }, pane);
+        const pane = panel("pane", v), holder = el("div", { class: "panes" }, pane);
         const h = src.compact ? null : headEl(), st = statsEl(), tb = tabsEl();
         paint([h, st, tb, holder]);
         shell = { stats: st, tabs: tb, pane, holder };
@@ -463,10 +563,10 @@
       shell.tabs.querySelectorAll("button").forEach(b => { const x = tabList().find(t => t[0] === b.dataset.k); const n = x && x[2]; let c = b.querySelector("b"); if (n) { if (!c) b.append(c = el("b")); if (c.textContent !== String(n)) c.textContent = String(n); } else if (c) c.remove(); });
       moveInd(true);
       // dissolvenza incrociata: il nuovo contenuto compare sopra al vecchio mentre l'altezza scivola alla nuova
-      const H = shell.holder, old = shell.pane, pane = el("div", { class: "pane over" }, v);
+      const H = shell.holder, old = shell.pane, pane = panel("pane over", v);
       H.querySelectorAll(".pane.leaving").forEach(x => x.remove());
       H.style.height = H.offsetHeight + "px";
-      old.classList.add("leaving");
+      old.classList.add("leaving"); old.inert = true; old.removeAttribute("id"); old.removeAttribute("role");
       H.append(pane); shell.pane = pane;
       requestAnimationFrame(() => {
         H.style.height = pane.offsetHeight + "px";
@@ -482,7 +582,7 @@
         el("p", {}, src.genUrl
           ? "Le domande le scrive Claude a partire dai tuoi appunti e dalla biblioteca di MILKeX: scegli un capitolo e quante domande vuoi."
           : "Le domande si creano con MILKeX sul computer, dal Test del χ² negli strumenti AI. Appena le aggiungi compaiono anche qui."),
-        el("div", { class: "row", style: "justify-content:center" },
+        el("div", { class: "row mid" },
           src.genUrl ? el("a", { class: "btn pri big", href: src.genUrl }, "Genera le domande") : null,
           src.saveQuestions ? el("button", { class: "btn big", onclick: () => { tab = "edit"; edOpen = "new"; render(); } }, "Scrivine una a mano") : null));
     }
@@ -525,25 +625,29 @@
         const n = Math.min(cnt === "all" ? P.length : cnt, P.length);
         const avg = P.length ? P.reduce((s, q) => s + (q.type === "vf" ? pref.secs / 2 : pref.secs), 0) / P.length : 0;
         const secs = Math.round(avg * n);
-        const chip = (no, label, on, fn, count) => el("button", { class: "chip" + (on ? " on" : ""), onclick: fn }, no ? el("u", {}, no) : null, label, count != null ? el("i", {}, String(count)) : null);
-        const seg = (items, cur, fn) => el("div", { class: "seg" }, ...items.map(([v, l, dis]) => el("button", { class: cur === v ? "on" : null, disabled: dis || null, onclick: () => fn(v) }, l)));
+        // si ridisegna tutto a ogni scelta: data-f serve a ritrovare il tasto che aveva il focus
+        const focused = wrap.contains(document.activeElement) && document.activeElement.dataset.f;
+        const lbl = (id, sym, t) => el("div", { class: "lbl", id: "mxq-l-" + id }, el("i", { "aria-hidden": "true" }, sym), t);
+        const chip = (key, no, label, on, fn, count) => el("button", { class: "chip" + (on ? " on" : ""), type: "button", "aria-pressed": String(on), "data-f": "c" + key, onclick: fn }, no ? el("u", {}, no) : null, label, count != null ? el("i", {}, String(count)) : null);
+        const seg = (id, items, cur, fn) => el("div", { class: "seg" + (id === "t" ? "" : " num"), role: "group", "aria-labelledby": "mxq-l-" + id }, ...items.map(([v, l, dis]) => el("button", { class: cur === v ? "on" : null, type: "button", "aria-pressed": String(cur === v), "data-f": id + v,
+          disabled: dis || null, title: dis ? `Con questi filtri ci sono solo ${P.length} domande` : null, onclick: () => fn(v) }, l)));
         const plots = Q.some(q => q.options.some(isPlot));
         wrap.replaceChildren(el("div", { class: "box" },
-          el("div", { class: "lbl" }, el("i", {}, "Ω"), "Argomenti"),
-          el("div", { class: "chips" },
-            chip("", "Tutto il programma", !picked.size, () => { picked.clear(); draw(); }, Q.length),
-            ...T.map(t => chip(t.num, rich(title(t.name)), picked.has(t.name), () => { picked.has(t.name) ? picked.delete(t.name) : picked.add(t.name); draw(); }, t.n))),
-          el("div", { class: "lbl" }, el("i", {}, "τ"), "Tipo di domande"),
-          seg([["all", "tutte"], ["vf", "vero/falso"], ["mc", "multiple"], plots ? ["plot", "grafici"] : null].filter(Boolean), pref.types, v => { pref.types = v; savePref(); draw(); }),
-          el("div", { class: "lbl" }, el("i", {}, "n"), "Quante domande"),
-          seg([...COUNTS.map(c => [c, String(c), c > P.length && c !== COUNTS[0]]), ["all", `tutte (${P.length})`]], cnt, v => { pref.count = v; savePref(); draw(); }),
-          el("div", { class: "lbl" }, el("i", {}, "Δt"), "Tempo per domanda"),
-          seg(TIMES.map(t => [t, t + " s"]), pref.secs, v => { pref.secs = v; savePref(); draw(); }),
-          el("div", { class: "note", style: "margin-top:.5em" }, "Le vero o falso valgono metà tempo. Il tempo è unico per tutto il quiz: puoi tornare indietro e cambiare risposta finché non consegni."),
+          lbl("a", "Ω", "Argomenti"),
+          el("div", { class: "chips", role: "group", "aria-labelledby": "mxq-l-a" },
+            chip("", "", "Tutto il programma", !picked.size, () => { picked.clear(); draw(); }, Q.length),
+            ...T.map(t => chip(t.name, t.num, rich(title(t.name)), picked.has(t.name), () => { picked.has(t.name) ? picked.delete(t.name) : picked.add(t.name); draw(); }, t.n))),
+          lbl("t", "τ", "Tipo di domande"),
+          seg("t", [["all", "tutte"], ["vf", "vero/falso"], ["mc", "multiple"], plots ? ["plot", "grafici"] : null].filter(Boolean), pref.types, v => { pref.types = v; savePref(); draw(); }),
+          lbl("n", "n", "Quante domande"),
+          seg("n", [...COUNTS.map(c => [c, String(c), c > P.length && c !== COUNTS[0]]), ["all", `tutte (${P.length})`]], cnt, v => { pref.count = v; savePref(); draw(); }),
+          lbl("s", "Δt", "Tempo per domanda"),
+          seg("s", TIMES.map(t => [t, t + " s"]), pref.secs, v => { pref.secs = v; savePref(); draw(); }),
+          el("div", { class: "note up3" }, "Le vero o falso valgono metà tempo. Il tempo è unico per tutto il quiz: puoi tornare indietro e cambiare risposta finché non consegni."),
           el("div", { class: "sum" },
             el("span", { class: "eq" }, n ? el("span", {}, "n = ", el("b", {}, String(n)), " · T = ", el("b", {}, fmtT(secs)), " min") : "Nessuna domanda con questi filtri"),
-            el("span", { style: "flex:1" }),
-            el("button", { class: "btn pri big", disabled: !n || null, onclick: () => start(shuffle(P).slice(0, n), "normal") }, "Inizia il test"))));
+            el("button", { class: "btn pri big", type: "button", disabled: !n || null, onclick: () => start(shuffle(P).slice(0, n), "normal") }, "Inizia il test"))));
+        if (focused != null) { const x = [...wrap.querySelectorAll("[data-f]")].find(b => b.dataset.f === focused); x && x.focus({ preventScroll: true }); }
       };
       draw();
       return wrap;
@@ -558,44 +662,58 @@
       const t0 = Date.now(), C = 2 * Math.PI * 8;
       let cur = 0, over = false, last = 0;
       const arc = el("span", { html: `<svg viewBox="0 0 20 20"><circle class="tr" cx="10" cy="10" r="8"/><circle class="fl" cx="10" cy="10" r="8" stroke-dasharray="${C} ${C}"/></svg>` });
-      const ctext = el("span"), clock = el("div", { class: "clock", role: "timer" }, arc, ctext), fill = el("i"), card = el("div"), nav = el("div", { class: "nav" });
+      const ctext = el("span"), clock = el("div", { class: "clock", role: "timer" }, arc, ctext), fill = el("i"), card = el("div"), nav = el("div", { class: "nav", role: "group", "aria-label": "Vai alla domanda" });
       const left = () => limit - (Date.now() - t0) / 1000;
       const tick = () => {
         const l = left(); ctext.textContent = fmtT(l); clock.classList.toggle("low", l < 30);
         const fl = arc.querySelector(".fl"); fl && fl.setAttribute("stroke-dasharray", `${Math.max(0, l / limit) * C} ${C}`);
         if (l <= 0) finish(true);
       };
+      nav.append(...items.map((x, k) => el("button", { type: "button", onclick: () => { cur = k; show(); } }, String(k + 1))));
+      const paintNav = () => items.forEach((x, k) => {
+        const b = nav.children[k], done = x.a != null, on = k === cur;
+        b.className = (done ? "done" : "") + (on ? " cur" : ""); b.setAttribute("aria-label", `Domanda ${k + 1}, ${done ? "risposta data" : "senza risposta"}`);
+        on ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current");
+        if (on && nav.scrollHeight > nav.clientHeight) { const t = b.offsetTop - nav.offsetTop; if (t < nav.scrollTop || t + b.offsetHeight > nav.scrollTop + nav.clientHeight) nav.scrollTop = t - b.offsetHeight; }
+      });
       const show = () => {
         const it = items[cur], q = it.q, vf = q.type === "vf", pl = q.options.some(isPlot);
         fill.style.width = (items.filter(x => x.a != null).length / items.length * 100) + "%";
-        const c = el("div", { class: "qcard paper" + (cur > last ? " fwd" : cur < last ? " bwd" : "") },
+        const act = document.activeElement, had = card.contains(act);
+        const c = el("div", { class: "qcard" + (cur > last ? " fwd" : cur < last ? " bwd" : ""), role: "group", tabindex: "-1", "aria-label": `Domanda ${cur + 1} di ${items.length}` },
           el("span", { class: "qno" }, `Q${String(cur + 1).padStart(2, "0")}`),
           el("div", { class: "qtopic" }, el("span", { class: "qtype" }, vf ? "vero/falso" : pl ? "grafico" : "multipla"), rich(title(q.topic))),
           rich(q.text, "div", "qtext"),
-          el("div", { class: "opts" + (vf ? " vf" : pl ? " plots" : "") }, ...it.order.map((oi, k) => el("button", { class: "opt" + (it.a === oi ? " on" : ""), onclick: () => pick(it, oi) },
+          el("div", { class: "opts" + (vf ? " vf" : pl ? " plots" : "") }, ...it.order.map((oi, k) => el("button", { class: "opt" + (it.a === oi ? " on" : ""), type: "button", "aria-pressed": String(it.a === oi), onclick: () => pick(it, oi) },
             vf ? null : el("span", { class: "k" }, "ABCD"[k] || k + 1), opt(q.options[oi])))));
         last = cur;
         card.replaceChildren(c);
-        nav.replaceChildren(...items.map((x, k) => el("button", { class: (x.a != null ? "done" : "") + (k === cur ? " cur" : ""), "aria-label": "Domanda " + (k + 1), onclick: () => { cur = k; show(); } }, String(k + 1))));
+        paintNav();
+        khint.textContent = vf ? "V/F" : "A–D";
         prev.disabled = cur === 0; next.disabled = cur === items.length - 1;
+        // la risposta premuta è sparita, o Avanti è arrivato in fondo: il focus va sulla domanda nuova
+        if (had || act === prev && prev.disabled || act === next && next.disabled) c.focus({ preventScroll: true });
         numEl.replaceChildren("domanda ", el("b", {}, String(cur + 1)), ` / ${items.length}`);
       };
       // scelta: si segna e, dopo un attimo, passa alla domanda dopo
       const pick = (it, oi) => {
         it.a = oi;
-        card.querySelectorAll(".opt").forEach((b, k) => b.classList.toggle("on", it.order[k] === oi));
+        card.querySelectorAll(".opt").forEach((b, k) => { const on = it.order[k] === oi; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
         fill.style.width = (items.filter(x => x.a != null).length / items.length * 100) + "%";
-        nav.children[cur] && nav.children[cur].classList.add("done");
+        paintNav();
         if (cur < items.length - 1) setTimeout(() => { if (!over && items[cur] === it) { cur++; show(); } }, 280);
       };
-      const prev = el("button", { class: "btn", onclick: () => { cur--; show(); } }, "← Indietro");
-      const next = el("button", { class: "btn", onclick: () => { cur++; show(); } }, "Avanti →");
-      const numEl = el("span", { class: "n" });
+      const prev = el("button", { class: "btn", type: "button", onclick: () => { cur--; show(); } }, "← Indietro");
+      const next = el("button", { class: "btn", type: "button", onclick: () => { cur++; show(); } }, "Avanti →");
+      const numEl = el("span", { class: "n" }), khint = el("kbd");
       const finish = async (auto) => {
         if (over) return;
         const blank = items.filter(x => x.a == null).length;
-        if (!auto && blank && !(await ask(`Ci sono ${blank} domand${blank === 1 ? "a" : "e"} senza risposta, che conteranno come sbagliate. Consegni lo stesso?`))) return;
-        over = true; clearInterval(timer); document.removeEventListener("keydown", keys);
+        if (!auto && blank && !(await ask("Consegni lo stesso?", `Ci sono ${blank} domand${blank === 1 ? "a" : "e"} senza risposta, che conteranno come sbagliate.`, "Consegna"))) return;
+        if (over) return;   // il tempo è scaduto mentre la conferma era aperta: il quiz è già stato consegnato
+        over = true; if (asking) asking(false);
+        const run = box.querySelector(".run"); if (run) run.inert = true;   // mentre si salva non si cambia più niente
+        clearInterval(timer); document.removeEventListener("keydown", keys);
         const ok = items.filter(x => x.a === x.q.answer).length;
         const r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), time: Date.now() / 1000, mode, n: items.length, correct: ok,
           secs: Math.min(limit, Math.round((Date.now() - t0) / 1000)), limit, timeout: !!auto,
@@ -606,7 +724,7 @@
         outcome(r, items, saved, auto);
       };
       const keys = e => {
-        if (over || /input|textarea|select/i.test((e.target || {}).tagName)) return;
+        if (over || asking || document.querySelector("#mxguide,#mxtour-card") || /input|textarea|select/i.test((e.target || {}).tagName)) return;
         const it = items[cur];
         if (e.key === "ArrowRight" && cur < items.length - 1) { cur++; show(); }
         else if (e.key === "ArrowLeft" && cur > 0) { cur--; show(); }
@@ -618,23 +736,43 @@
       document.addEventListener("keydown", keys);
       view = { tab, running: true };
       paint([el("div", { class: "run" },
-        el("div", { class: "runtop" }, el("button", { class: "btn", onclick: async () => { if (await ask("Abbandoni il quiz? Le risposte date finora non verranno salvate.")) { over = true; document.removeEventListener("keydown", keys); render(-1); } } }, "Esci"),
+        el("div", { class: "runtop" }, el("button", { class: "btn", type: "button", onclick: async () => { if (!over && await ask("Abbandoni il quiz?", "Le risposte date finora non verranno salvate.", "Abbandona", true) && !over) { over = true; document.removeEventListener("keydown", keys); render(-1); } } }, "Esci"),
           numEl, clock),
-        el("div", { class: "bar" }, fill), card, nav,
-        el("div", { class: "row" }, prev, next, el("span", { class: "note hidem", style: "flex:1;text-align:center" }, el("kbd", {}, "A–D"), " sceglie · ", el("kbd", {}, "← →"), " sposta"),
-          el("button", { class: "btn pri", onclick: () => finish(false) }, "Consegna")))]);
+        el("div", { class: "qbar", style: "--n:" + items.length }, fill), card, nav,
+        el("div", { class: "row" }, prev, next, el("span", { class: "note hidem" }, khint, " sceglie · ", el("kbd", {}, "← →"), " sposta"),
+          el("button", { class: "btn pri hand", type: "button", onclick: () => finish(false) }, "Consegna")))]);
       box.classList.add("running");
       toTop();
-      show(); tick(); timer = setInterval(tick, 250);
+      show(); focusOn(card.firstChild); tick(); timer = setInterval(tick, 250);
     }
-    function ask(msg) {
+    // conferma: il focus entra e resta dentro, Esc annulla, alla chiusura torna dov'era. Se l'azione cancella qualcosa (danger) si parte da Annulla.
+    // Sta qui, e non in modal() di common.js, perché MILKeX Mobile non ha common.js. asking(false) la chiude da fuori.
+    let asking = null;
+    function ask(title2, msg, verb, danger) {
+      if (asking) asking(false);
       return new Promise(res => {
-        const bg = el("div", { style: "position:fixed;inset:0;z-index:9999;background:rgba(10,6,18,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:grid;place-items:center;padding:1em" });
-        const done = v => { bg.remove(); res(v); };
-        bg.append(el("div", { class: "mxq", style: "max-width:26em;padding:0;margin:0;animation:mxqPop .25s cubic-bezier(.2,.8,.2,1) both" }, el("div", { class: "box" }, el("p", { style: "margin:0 0 1em;line-height:1.5" }, msg),
-          el("div", { class: "row end" }, el("button", { class: "btn", onclick: () => done(false) }, "Annulla"), el("button", { class: "btn pri", onclick: () => done(true) }, "Sì")))));
-        bg.addEventListener("click", e => { if (e.target === bg) done(false); });
+        const prev = document.activeElement;
+        const no = el("button", { class: "btn", type: "button", onclick: () => done(false) }, "Annulla");
+        const yes = el("button", { class: "btn " + (danger ? "danger solid" : "primary"), type: "button", onclick: () => done(true) }, verb);
+        const m = el("div", { class: "modal size-s", role: "dialog", "aria-modal": "true", "aria-labelledby": "mxask-t", "aria-describedby": "mxask-m", tabindex: "-1" },
+          el("h3", { id: "mxask-t" }, title2), el("div", { class: "mbody" }, el("p", { id: "mxask-m" }, msg)), el("div", { class: "mfoot" }, no, yes));
+        const bg = el("div", { class: "modal-back mxask" }, m);
+        const onKey = e => {
+          if (e.key === "Escape" && !e.isComposing) { e.preventDefault(); e.stopPropagation(); done(false); }
+          else if (e.key === "Tab") {
+            e.preventDefault(); const x = document.activeElement;   // due soli tasti: ci si alterna
+            (x === no ? yes : x === yes ? no : e.shiftKey ? yes : no).focus();
+          }
+        };
+        const done = asking = v => {
+          asking = null; document.removeEventListener("keydown", onKey, true); bg.remove();
+          if (prev && prev.isConnected && prev !== document.body) prev.focus({ preventScroll: true });
+          res(v);
+        };
+        bg.addEventListener("mousedown", e => { if (e.target === bg) done(false); });
+        document.addEventListener("keydown", onKey, true);
         document.body.append(bg);
+        (danger ? no : m).focus();
       });
     }
 
@@ -650,29 +788,71 @@
           el("em", {}, ok ? "risposta" : "giusta"), opt(q.options[q.answer], "good")),
         q.explain && (!ok || open) ? el("div", { class: "why" }, rich(q.explain), q.source ? el("small", {}, "fonte: " + q.source) : null) : null);
     }
-    function scoreBox(r) {
-      const pct = r.n ? r.correct / r.n : 0, v = vote(r.correct, r.n), Rr = 50, C = 2 * Math.PI * Rr;
-      // quadrante: arco del voto e tacca della sufficienza (18/30)
-      const ticks = Array.from({ length: 31 }, (_, i) => { if (i === 18) return ""; const a = (i / 30) * 2 * Math.PI - Math.PI / 2, r1 = i % 6 ? 57 : 55;
-        return `<line x1="${60 + r1 * Math.cos(a)}" y1="${60 + r1 * Math.sin(a)}" x2="${60 + 59 * Math.cos(a)}" y2="${60 + 59 * Math.sin(a)}" stroke="var(--muted)" stroke-opacity=".4" stroke-width=".8"/>`; }).join("");
-      // la sufficienza: una tacca piena che attraversa l'anello, con il suo numero
-      const a18 = 18 / 30 * 2 * Math.PI - Math.PI / 2, P = r => `${60 + r * Math.cos(a18)} ${60 + r * Math.sin(a18)}`;
-      const t18 = `<path d="M${P(44)}L${P(58)}" stroke="var(--panel)" stroke-width="4" stroke-linecap="round"/><path d="M${P(44)}L${P(58)}" stroke="var(--text)" stroke-width="1.8" stroke-linecap="round"/>` +
-        `<text x="${60 + 67 * Math.cos(a18)}" y="${60 + 67 * Math.sin(a18) + 3}" text-anchor="middle" style="font:600 9px var(--mono);fill:var(--text)">18</text>`;
-      const ring = el("div", { class: "ring", html: `<svg viewBox="-14 -14 148 148">${ticks}<circle cx="60" cy="60" r="${Rr}" fill="none" stroke="var(--panel2)" stroke-width="8"/><circle class="arc" cx="60" cy="60" r="${Rr}" fill="none" stroke="${v >= 18 ? "var(--accent)" : "var(--ko)"}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" transform="rotate(-90 60 60)"/>${t18}</svg><div><span><b>${v}</b><small>/30</small></span></div>` });
-      requestAnimationFrame(() => requestAnimationFrame(() => { const c = ring.querySelector(".arc"); c && c.setAttribute("stroke-dashoffset", String(C * (1 - pct))); }));
-      return el("div", { class: "score" }, ring,
-        el("div", {},
-          el("div", { class: "verdict" }, v >= 28 ? "Ottimo lavoro" : v >= 24 ? "Bene" : v >= 18 ? "Sufficiente" : "Da ripassare"),
-          el("div", { class: "facts" },
-            el("span", {}, "giuste"), el("span", {}, "percentuale"), el("span", {}, "tempo"),
-            el("b", {}, `${r.correct}/${r.n}`), el("b", {}, Math.round(pct * 100) + "%"), el("b", {}, fmtT(r.secs) + (r.timeout ? " ⏱" : "")))));
+    // LA FIGURA DEL VOTO: cento studenti che rispondono a caso alle stesse domande, un quadretto ciascuno, messi in colonna per risposte giuste.
+    // r è il risultato (r.correct giuste su r.n), v il voto in trentesimi, qs le domande del quiz.
+    // Viola chi arriva a 18, arancione la colonna dove sei tu: resta segnata anche se lì a caso non arriva nessuno.
+    function voteFig(r, v, qs) {
+      const n = r.n, k = r.correct;
+      if (!n || qs.length !== n) return el("figure", { class: "hist" }, el("figcaption", {}, "Il confronto con chi risponde a caso manca: alcune domande di questo quiz sono state tolte dal Test."));
+      const C = cento(caso(qs)), s = C.findIndex((_, i) => vote(i, n) >= 18), su = C.slice(s).reduce((a, b) => a + b, 0);
+      const cap = el("figcaption"), plot = el("div", { class: "hplot", role: "img",
+        "aria-label": `Istogramma di cento studenti che rispondono a caso. Risposte giuste e studenti: ${C.map((c, i) => c ? `${i} giuste, ${c}` : "").filter(Boolean).join("; ")}. La sufficienza è da ${s} giuste. Tu: ${k} su ${n}, voto ${v}; a caso ci arrivano in ${C[k]}.` });
+      const say = g => cap.textContent = `Cento studenti che rispondono a caso: ${su === 0 ? "nessuno arriva" : su === 1 ? "1 arriva" : su + " arrivano"} alla sufficienza.` + (g > 1 ? ` Ogni colonna vale ${g} risposte.` : "");
+      let last = 0;
+      const draw = W => {
+        const fs = parseFloat(getComputedStyle(plot).fontSize) || 12, u = fs / 12, H = Math.round(132 * u), top = Math.round(46 * u), base = top + H;
+        // colonne larghe una o più file di quadretti: il passo p è il più grande che sta in altezza e lascia aria tra le colonne.
+        // Sotto i 5px un quadretto non si distingue: solo allora si raggruppano 2, 5, 10… risultati, con la sufficienza sempre su un bordo
+        let B, bw, p = 0, q = 1;
+        for (const g of [1, 2, 5, 10, 20, 50, 100, 200, 500]) {
+          B = []; for (let a = s % g ? s % g - g : 0; a <= n; a += g) { const x = Math.max(0, a), y = Math.min(n, a + g - 1); B.push({ a: x, b: y, c: C.slice(x, y + 1).reduce((i, j) => i + j, 0) }); }
+          bw = Math.min(W / B.length, 96 * u); B.g = g;
+          const m = Math.max(...B.map(b => b.c));
+          for (p = Math.round(12 * u); p >= 5; p--) { q = Math.ceil(m / Math.floor(H / p)); if (q * p + Math.max(2, p * .4) <= bw) break; }
+          if (p >= 5) break;
+        }
+        say(B.g);
+        const L = p > 7 ? p - 2 : p - 1, w = q * p - (p - L), X = i => Math.round((i + .5) * bw - w / 2), WW = Math.round(bw * B.length), me = B.findIndex(b => k >= b.a && k <= b.b), si = B.findIndex(b => b.a === s);
+        let g = `<rect class="bs" x="0" y="${base}" width="${WW}" height="1"/>`;
+        B.forEach((b, i) => {
+          let d = ""; for (let j = 0; j < b.c; j++) d += `M${X(i) + j % q * p} ${base - 2 - L - Math.floor(j / q) * p}h${L}v${L}h${-L}z`;
+          if (d) g += `<path class="${i === me ? "tu" : b.a >= s ? "su" : ""}" style="--i:${Math.min(i, 24)}" d="${d}"/>`;
+        });
+        // sufficienza: il bordo sinistro della prima colonna che vale almeno 18
+        const sx = Math.round(si * bw), ch = fs * .6, T = ["sufficienza 18/30", "18/30"].find(t => t.length * ch + 6 < WW - sx || t.length * ch + 6 < sx) || "18/30", right = T.length * ch + 6 < WW - sx;
+        g += `<line x1="${sx + .5}" x2="${sx + .5}" y1="0" y2="${base + 5}"/><text class="w" x="${sx + (right ? 6 : -6)}" y="${fs * .85}" style="text-anchor:${right ? "start" : "end"}">${T}</text>`;
+        // tu: freccia a gradini sopra la colonna, o sull'asse se è vuota
+        const mx = Math.round((me + .5) * bw), y = base - Math.ceil(B[me].c / q) * p - Math.round(4 * u), t = Math.max(3, Math.round(3 * u));
+        g += `<path class="tu" style="--i:24" d="M${mx - Math.max(w / 2, 3 * t)} ${base}h${Math.max(w, 6 * t)}v${t}h${-Math.max(w, 6 * t)}z${[2.5, 1.5, .5].map((a, i) => `M${mx - a * t} ${y - (3 - i) * t}h${2 * a * t}v${t}h${-2 * a * t}z`).join("")}"/><text class="io w" x="${mx}" y="${y - 3 * t - 4 * u}">tu</text>`;
+        // numeri dell'asse: prima il tuo, poi 0 e n, poi gli altri che ci stanno
+        const step = [1, 2, 5, 10, 20, 25, 50, 100, 200].find(z => z * bw / B.g >= String(n).length * ch + 8) || n, put = [], at = z => { const i = B.findIndex(b => z >= b.a && z <= b.b); return z === k ? mx : (i + (z - B[i].a + .5) / (B[i].b - B[i].a + 1)) * bw; };
+        for (const z of [k, 0, n, ...Array.from({ length: Math.floor(n / step) }, (_, i) => (i + 1) * step)]) {
+          const x = at(z), h = String(z).length * ch / 2 + 3; if (put.some(o => Math.abs(o[0] - x) < o[1] + h)) continue;
+          put.push([x, h]); g += `<text${z === k ? ' class="io"' : ""} x="${Math.round(x)}" y="${base + 6 * u + fs}">${z}</text>`;
+        }
+        g += `<text class="w" x="${WW}" y="${base + 8 * u + fs * 2.3}" style="text-anchor:end">risposte giuste</text>`;
+        plot.innerHTML = `<svg width="${WW}" height="${Math.round(216 * u)}" aria-hidden="true">${g}</svg>`;
+        plot.classList.toggle("nasce", !last); last = W;
+      };
+      say(1);
+      // il disegno è in pixel dello schermo: si rifà quando cambia la larghezza
+      if (window.ResizeObserver) new ResizeObserver(([e]) => { const W = Math.floor(e.contentRect.width); if (W > 40 && W !== last) draw(W); }).observe(plot); else requestAnimationFrame(() => draw(plot.clientWidth || 320));
+      return el("figure", { class: "hist" }, cap, plot);
     }
-    function chiLine(qs, ok) {
+    function scoreBox(r, qs) {
+      const pct = r.n ? r.correct / r.n : 0, v = vote(r.correct, r.n), fact = (l, x) => el("div", {}, el("span", {}, l), el("b", {}, x));
+      return el("div", { class: "score" },
+        el("div", {}, el("div", { class: "vote" }, el("b", {}, String(v)), el("small", {}, "/30")),
+          el("div", { class: "verdict" }, v >= 28 ? "Ottimo lavoro" : v >= 24 ? "Bene" : v >= 18 ? "Sufficiente" : "Da ripassare"),
+          el("div", { class: "facts" }, fact("giuste", `${r.correct}/${r.n}`), fact("percentuale", Math.round(pct * 100) + "%"), fact(r.timeout ? "tempo scaduto" : "tempo", fmtT(r.secs)))), voteFig(r, v, qs));
+    }
+    function chiLine(qs, ok, n) {
+      if (qs.length !== n) return null;   // domande tolte dal Test: le attese non si possono più calcolare (voteFig lo scrive)
       const c = chi2(qs, ok);
       if (!c) return null;
       const p = c.p < 0.001 ? "p < 0,001" : "p = " + num(c.p, 3);
-      const msg = !c.better ? "Hai fatto meno di quanto ci si aspetterebbe rispondendo a caso: ripassa questi argomenti con calma."
+      const msg = Math.abs(ok - c.E) < 0.5 ? "Hai fatto quanto ci si aspetta rispondendo a caso: ripassa questi argomenti con calma."
+        : !c.better ? "Hai fatto meno di quanto ci si aspetterebbe rispondendo a caso: ripassa questi argomenti con calma."
         : c.p < 0.05 ? "Il risultato non si spiega col caso: conosci davvero questi argomenti." : "Non abbastanza da escludere che tu abbia tirato a indovinare: c'è margine per migliorare.";
       return el("div", { class: "chi2" },
         el("div", { class: "f" }, tex(`\\chi^2=\\sum\\frac{(O-E)^2}{E}=${num(c.x, 2).replace(",", "{,}")}`), el("span", { class: "pv" + (c.better && c.p < 0.05 ? " sig" : "") }, p),
@@ -682,19 +862,20 @@
     function outcome(r, items, saved, auto, back) {
       view = { rid: r.id };
       const wrong = items.filter(x => x.a !== x.q.answer), right = items.filter(x => x.a === x.q.answer);
+      const h2 = el("h2", {}, back ? "Esito del quiz" : auto ? "Tempo scaduto" : "Quiz consegnato");
       paint([
-        el("div", { class: "qhead" }, chiBadge(), el("div", {}, el("h2", {}, back ? "Esito del quiz" : auto ? "Tempo scaduto" : "Quiz consegnato"),
+        el("div", { class: "qhead" }, chiBadge(), el("div", {}, h2,
           el("small", {}, back ? fmtD(r.time) : saved ? "Risultato salvato" : "Risultato non salvato: controlla la connessione"))),
-        el("div", { class: "box paper" }, scoreBox(r), chiLine(items.map(x => x.q), r.correct)),
-        wrong.length ? el("div", { style: "margin-top:1em" }, advice(wrong.map(x => ({ q: x.q, w: 1 })), "In base agli errori di questo quiz, MILKeX ti consiglia di rileggere questi paragrafi.")) : null,
+        el("div", { class: "box" }, scoreBox(r, items.map(x => x.q)), chiLine(items.map(x => x.q), r.correct, r.n)),
+        wrong.length ? el("div", { class: "up4" }, advice(wrong.map(x => ({ q: x.q, w: 1 })), "In base agli errori di questo quiz, MILKeX ti consiglia di rileggere questi paragrafi.")) : null,
         wrong.length ? el("div", { class: "grp" }, "Da rivedere", el("i", {}, `${wrong.length} domand${wrong.length === 1 ? "a" : "e"}`)) : null,
         wrong.length ? stagger("", wrong.map(x => reviewCard(x.q, x.a))) : null,
-        right.length ? el("details", { class: "rv", style: "margin-top:1em" }, el("summary", {}, el("span", { class: "dot ok" }), `Risposte giuste (${right.length})`),
+        right.length ? el("details", { class: "rv up4" }, el("summary", {}, el("span", { class: "dot ok" }), `Risposte giuste (${right.length})`),
           ...right.map(x => reviewCard(x.q, x.a, true))) : null,
-        el("div", { class: "row end", style: "margin-top:1.25em" },
+        el("div", { class: "row end up5" },
           el("button", { class: "btn", onclick: () => { tab = "res"; render(-1); toTop(); } }, "Tutti i risultati"),
           wrong.length ? el("button", { class: "btn", onclick: () => start(wrong.map(x => x.q), "errors") }, "Rifai solo le sbagliate") : null,
-          el("button", { class: "btn pri", onclick: () => { tab = "new"; render(-1); toTop(); } }, "Nuovo quiz"))], back ? -1 : 1);
+          el("button", { class: "btn pri", onclick: () => { tab = "new"; render(-1); toTop(); } }, "Nuovo quiz"))], h2);
       if (!back) toTop();
     }
     // riapre l'esito di un quiz salvato (tornando dagli appunti)
@@ -710,25 +891,25 @@
       const byId = new Map(Q.map(q => [q.id, q]));
       const last = R.slice(-24);
       const chart = el("div", { class: "box" }, el("h3", {}, "Andamento del voto"),
-        el("div", { class: "chart" }, el("div", { class: "th", style: "bottom:60%" }, el("span", {}, "18")),
-          ...last.map((r, i) => el("i", { class: i === last.length - 1 ? "last" : null, title: `${vote(r.correct, r.n)}/30 · ${fmtD(r.time)}`, style: `height:${Math.max(4, vote(r.correct, r.n) / 30 * 100)}%;--i:${i}` }))),
-        el("div", { class: "axis" }, el("span", {}, fmtD(last[0].time).split(" · ")[0]), el("span", {}, `ultimi ${last.length} quiz`)));
+        el("div", { class: "trend", style: "--n:" + last.length }, el("div", { class: "chart" }, el("div", { class: "th", style: "bottom:60%" }, el("span", {}, "18")),
+          ...last.map((r, i) => el("i", { class: vote(r.correct, r.n) >= 18 ? "su" : null, title: `${vote(r.correct, r.n)}/30 · ${fmtD(r.time)}`, style: `height:${Math.max(4, vote(r.correct, r.n) / 30 * 100)}%;--i:${i}` }))),
+        el("div", { class: "axis" }, el("span", {}, fmtD(last[0].time).split(" · ")[0]), el("span", {}, last.length === 1 ? "1 quiz" : `ultimi ${last.length} quiz`))));
       const list = R.slice().reverse().map(r => {
         const tps = r.mode === "errors" ? "Ripasso degli errori" : r.topics && r.topics.length ? r.topics.map(t => title(t)).join(", ") : "Tutto il programma";
         const v = vote(r.correct, r.n);
         const d = el("details", { class: "rv att" },
           el("summary", {}, el("span", { class: "dot " + (v >= 18 ? "ok" : "ko") }),
-            el("div", { style: "min-width:0;flex:1" }, el("b", {}, fmtD(r.time)), el("div", { class: "note" }, `${tps} · ${r.correct}/${r.n} giuste · ${fmtT(r.secs)}` + (r.device === "telefono" ? " · telefono" : ""))),
+            el("div", { class: "grow" }, el("b", {}, fmtD(r.time)), el("div", { class: "note" }, `${tps} · ${r.correct}/${r.n} giuste · ${fmtT(r.secs)}` + (r.device === "telefono" ? " · telefono" : ""))),
             el("span", { class: "v" }, v + "/30")));
         let filled = false;
         d.addEventListener("toggle", () => {
           if (!d.open || filled) return; filled = true;
           const known = (r.answers || []).filter(a => byId.has(a.id));
-          d.append(el("div", { class: "row", style: "margin-bottom:.7em" }, el("button", { class: "btn", onclick: () => outcomeOf(r) }, "Apri l'esito e i consigli →")));
-          d.append(...known.filter(a => !a.ok).map(a => reviewCard(byId.get(a.id), a.a)));
+          d.append(el("div", { class: "row" }, el("button", { class: "btn", type: "button", onclick: () => outcomeOf(r) }, "Apri l'esito e i consigli →")));
+          const ko = known.filter(a => !a.ok); if (ko.length) d.append(el("div", { class: "up3" }, ...ko.map(a => reviewCard(byId.get(a.id), a.a))));
           const good = known.filter(a => a.ok);
-          if (good.length) d.append(el("div", { class: "note", style: "margin-top:.6em" }, `Più ${good.length} rispost${good.length === 1 ? "a giusta" : "e giuste"}.`));
-          if (known.length < (r.answers || []).length) d.append(el("div", { class: "note", style: "margin-top:.3em" }, "Alcune domande di questo quiz sono state tolte dal Test."));
+          if (good.length) d.append(el("div", { class: "note up3" }, `Più ${good.length} rispost${good.length === 1 ? "a giusta" : "e giuste"}.`));
+          if (known.length < (r.answers || []).length) d.append(el("div", { class: "note" }, "Alcune domande di questo quiz sono state tolte dal Test."));
         });
         return d;
       });
@@ -747,21 +928,21 @@
       stat.sort((a, b) => a.acc - b.acc);
       const rev = toReview(), fixed = Q.filter(q => { const x = hs.get(q.id); return x && x.ko && x.last === true; }).length;
       const gaps = el("div", { class: "box" }, el("h3", {}, "Dove sbagli di più"),
-        el("div", { class: "note", style: "margin:-.4em 0 .6em" }, "Percentuale di risposte giuste per capitolo, su tutti i quiz svolti."),
+        el("div", { class: "note" }, "Percentuale di risposte giuste per capitolo, su tutti i quiz svolti."),
         ...stat.map(s => el("div", { class: "gap" }, el("span", { class: "no" }, s.num ? "§" + s.num : ""), el("div", { class: "t" }, rich(title(s.name))),
           el("div", { class: "tr", title: `${s.ok} giuste su ${s.tot}` }, el("i", { class: s.acc < 0.6 ? "weak" : null, style: `width:${Math.round(s.acc * 100)}%` })),
           el("b", {}, Math.round(s.acc * 100) + "%"))));
       const adv = rev.length ? advice(rev.map(q => ({ q, w: hs.get(q.id).ko })), "Dai tuoi errori in tutti i quiz, i paragrafi degli appunti che conviene rileggere.") : null;
-      const head = el("div", { class: "row", style: "margin:1.5em 0 .4em" },
-        el("div", { style: "flex:1" }, el("div", { class: "grp", style: "margin:0" }, "Domande da ripassare", el("i", {}, String(rev.length))),
+      const head = el("div", { class: "row up5" },
+        el("div", { class: "grow" }, el("div", { class: "grp" }, "Domande da ripassare", el("i", {}, String(rev.length))),
           el("div", { class: "note" }, fixed ? `Hai già recuperato ${fixed} domand${fixed === 1 ? "a sbagliata" : "e sbagliate"} in passato.` : "Le domande che hai sbagliato l'ultima volta che le hai viste.")),
         rev.length ? el("button", { class: "btn pri", onclick: () => start(shuffle(rev).slice(0, 30), "errors") }, "Quiz sugli errori") : null);
       const byT = new Map();
       rev.forEach(q => { const k = q.topic || "Altro"; byT.has(k) || byT.set(k, []); byT.get(k).push(q); });
       const groups = T.filter(t => byT.has(t.name)).flatMap(t => [
-        el("div", { class: "grp" }, t.num ? el("span", { class: "mono", style: "color:var(--accent)" }, "§" + t.num) : null, rich(title(t.name)), el("i", {}, String(byT.get(t.name).length))),
+        el("div", { class: "grp" }, t.num ? el("i", {}, "§" + t.num) : null, rich(title(t.name)), el("i", {}, String(byT.get(t.name).length))),
         ...byT.get(t.name).map(q => { const x = hs.get(q.id); const c = reviewCard(q, x.lastA), hd = c.querySelector(".rvh"); hd.insertBefore(el("span", { class: "mono" }, `×${x.ko}`), hd.querySelector(".rvx")); return c; })]);
-      return el("div", {}, gaps, adv ? el("div", { style: "margin-top:1em" }, adv) : null, head, ...(rev.length ? groups : [el("div", { class: "box note" }, "Nessuna domanda in sospeso: l'ultima volta le hai fatte tutte giuste.")]));
+      return el("div", {}, gaps, adv ? el("div", { class: "up4" }, adv) : null, head, ...(rev.length ? groups : [el("div", { class: "box note" }, "Nessuna domanda in sospeso: l'ultima volta le hai fatte tutte giuste.")]));
     }
 
     // ---------------------------------------------------------------- sezione Domande: vedere, correggere, aggiungere, eliminare
@@ -769,8 +950,8 @@
     function editView() {
       const T = topics(), list = el("div"), files = Q.map(q => q.file).filter(Boolean);
       const mainFile = files.sort((a, b) => files.filter(f => f === b).length - files.filter(f => f === a).length)[0] || "";
-      const search = el("input", { type: "search", placeholder: "Cerca nel testo delle domande", value: edFilter });
-      const sel = el("select", {}, el("option", { value: "" }, "Tutti i capitoli"), ...T.map(t => el("option", { value: t.name }, (t.num ? t.num + ". " : "") + title(t.name))));
+      const search = el("input", { type: "search", placeholder: "Cerca nel testo delle domande", "aria-label": "Cerca nel testo delle domande", value: edFilter });
+      const sel = el("select", { "aria-label": "Capitolo" }, el("option", { value: "" }, "Tutti i capitoli"), ...T.map(t => el("option", { value: t.name }, (t.num ? t.num + ". " : "") + title(t.name))));
       sel.value = edTopic;
       const draw = () => {
         const f = edFilter.toLowerCase();
@@ -780,14 +961,17 @@
         list.replaceChildren(
           ...(edOpen === "new" ? [row(null)] : []),
           ...qs.map(q => row(q)),
-          qs.length ? null : el("div", { class: "box note", style: "margin-top:.5em" }, "Nessuna domanda con questi filtri."));
+          qs.length ? null : el("div", { class: "box note up3" }, "Nessuna domanda con questi filtri."));
       };
+      const addB = el("button", { class: "btn pri", type: "button", onclick: () => { edOpen = "new"; draw(); const t = list.querySelector("textarea"); t && t.focus(); } }, "+ Nuova domanda");
+      // il tasto della riga di una domanda (o "Nuova domanda", se la riga non c'è): lì torna il focus quando l'elenco si ridisegna
+      const rowB = id => list.querySelector(`.h[data-q="${CSS_ID(id)}"]`) || addB;
       search.oninput = () => { edFilter = search.value.trim(); draw(); };
       sel.onchange = () => { edTopic = sel.value; draw(); };
       function row(q) {
         const isNew = !q, open = isNew || edOpen === q.id;
         const r = el("div", { class: "qrow" + (open ? " open" : "") });
-        if (!isNew) r.append(el("div", { class: "h", onclick: () => { edOpen = edOpen === q.id ? null : q.id; draw(); } },
+        if (!isNew) r.append(el("button", { class: "h", type: "button", "data-q": q.id, "aria-expanded": String(open), onclick: () => { edOpen = edOpen === q.id ? null : q.id; draw(); rowB(q.id).focus({ preventScroll: true }); } },
           el("span", { class: "no" }, q.num ? "§" + q.num : ""),
           el("span", { class: "qtype" }, q.type === "vf" ? "vero/falso" : q.options.some(isPlot) ? "grafico" : "multipla"),
           rich(q.text, "span", "t"), el("span", { class: "ed" }, open ? "chiudi" : "modifica")));
@@ -797,6 +981,7 @@
       function form(q0) {
         const q = q0 ? JSON.parse(JSON.stringify(q0)) : { type: "mc", topic: edTopic || (T[0] && T[0].name) || "Altro", text: "", options: ["", "", "", ""], answer: 0, explain: "", source: "" };
         const f = el("div", { class: "qf" });
+        const err = el("div", { class: "err", role: "alert" }), fl = (t, x) => el("label", { class: "fl" }, el("span", {}, t), x);
         const topicSel = el("select", {}, ...T.map(t => el("option", { value: t.name }, (t.num ? t.num + ". " : "") + title(t.name))));
         if (!T.some(t => t.name === q.topic)) topicSel.append(el("option", { value: q.topic }, title(q.topic)));
         topicSel.value = q.topic;
@@ -805,23 +990,25 @@
         const text = el("textarea", { rows: 3 }); text.value = q.text;
         const explain = el("textarea", { rows: 3 }); explain.value = q.explain || "";
         const source = el("input", { type: "text", placeholder: "es. appunti, oppure Libro — 3.2, p. 44" }); source.value = q.source || "";
-        const oo = el("div", { class: "oo" }), pv = el("div", { class: "pv" });
+        const oo = el("div", { class: "oo" }), leg = el("legend"), pv = el("div", { class: "pv" });
         const name = "ans" + Math.random().toString(36).slice(2, 7);
         const drawOpts = () => {
           if (q.type === "vf") { q.options = ["Vero", "Falso"]; if (q.answer > 1) q.answer = 0; }
           else if (q.options.length !== 4) q.options = (q.options.length === 2 && q.options[0] === "Vero" ? ["", "", "", ""] : q.options.concat(["", "", "", ""]).slice(0, 4));
+          const vf = q.type === "vf";
+          leg.textContent = vf ? "Risposta giusta" : "Risposte: il pallino segna quella giusta"; oo.classList.toggle("vf", vf);
           oo.replaceChildren(...q.options.flatMap((o, i) => {
-            const rb = el("input", { type: "radio", name, title: "Risposta giusta", onchange: () => { q.answer = i; preview(); } }); rb.checked = q.answer === i;
-            if (q.type === "vf") return [rb, el("span", {}, o)];
-            const inp = el("input", { type: "text", placeholder: `Risposta ${"ABCD"[i]} (anche $formule$ o plot:{…})` }); inp.value = o;
+            const rb = el("input", { type: "radio", name, title: vf ? null : "Risposta giusta", "aria-label": vf ? null : `La ${"ABCD"[i]} è giusta`, onchange: () => { q.answer = i; preview(); } }); rb.checked = q.answer === i;
+            if (vf) return [el("label", {}, rb, o)];
+            const inp = el("input", { type: "text", "aria-label": "Risposta " + "ABCD"[i], placeholder: `Risposta ${"ABCD"[i]} (anche $formule$ o plot:{…})` }); inp.value = o;
             inp.oninput = () => { q.options[i] = inp.value; preview(); };
-            return [rb, inp];
+            return [el("label", {}, rb, "ABCD"[i]), inp];
           }));
           preview();
         };
         const preview = () => {
           q.text = text.value; q.explain = explain.value;
-          pv.replaceChildren(el("div", { class: "lbl", style: "margin-top:0" }, "Anteprima"), rich(q.text || "…", "div", "qtext"),
+          pv.replaceChildren(el("div", { class: "lbl" }, "Anteprima"), rich(q.text || "…", "div", "qtext"),
             el("div", { class: "opts" + (q.type === "vf" ? " vf" : q.options.some(isPlot) ? " plots" : "") }, ...q.options.map((o, i) =>
               el("div", { class: "opt" + (i === q.answer ? " on" : "") }, q.type === "vf" ? null : el("span", { class: "k" }, "ABCD"[i]), opt(o || "…")))),
             q.explain ? el("div", { class: "why" }, rich(q.explain)) : null);
@@ -868,52 +1055,60 @@
         const save = async () => {
           q.topic = topicSel.value; q.text = text.value.trim(); q.explain = explain.value.trim(); q.source = source.value.trim();
           q.options = q.options.map(o => String(o).trim());
-          if (!q.text || q.options.some(o => !o)) return alert("Scrivi il testo della domanda e tutte le risposte.");
+          const vuoti = [text, ...oo.querySelectorAll("input[type=text]")].filter(x => { const v = !x.value.trim(); v ? x.setAttribute("aria-invalid", "true") : x.removeAttribute("aria-invalid"); return v; });
+          if (vuoti.length) { err.textContent = "Scrivi il testo della domanda e tutte le risposte."; return vuoti[0].focus(); }
           const t = T.find(x => x.name === q.topic);
           if (!q0 || q0.topic !== q.topic || q0.text !== q.text) { delete q.sec; delete q.secPos; delete q.num; q.pos = t ? t.pos : q.pos; }
           q.file = q.file || (t && t.file) || mainFile;
           if (!q0) { q.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); q.created = Date.now() / 1000; }
           const next = q0 ? Q.map(x => x.id === q0.id ? q : x) : Q.concat([q]);
-          await commit(next, q0 ? "Domanda salvata" : "Domanda aggiunta");
+          await commit(next, q0 ? "Domanda salvata" : "Domanda aggiunta", err, q.id);
         };
         const del = async () => {
-          if (!(await ask("Eliminare questa domanda dal Test del χ²? Non comparirà più nei quiz e non si può annullare."))) return;
-          await commit(Q.filter(x => x.id !== q0.id), "Domanda eliminata");
+          if (!(await ask("Eliminare questa domanda dal Test del χ²?", "Non comparirà più nei quiz e non si può annullare.", "Elimina", true))) return;
+          await commit(Q.filter(x => x.id !== q0.id), "Domanda eliminata", err);
         };
-        f.append(el("div", { class: "two" }, el("label", {}, "Capitolo", topicSel), el("label", {}, "Tipo", typeSel)),
-          el("label", {}, "Testo della domanda (formule tra $…$)", text),
-          el("label", {}, q.type === "vf" ? "Risposta giusta" : "Risposte: il pallino segna quella giusta", oo),
+        f.append(el("div", { class: "two" }, fl("Capitolo", topicSel), fl("Tipo", typeSel)),
+          fl("Testo della domanda (formule tra $…$)", text),
+          el("fieldset", {}, leg, oo),
           help,
-          el("label", {}, "Spiegazione (si legge dopo aver sbagliato)", explain),
-          el("label", {}, "Fonte", source), pv,
-          el("div", { class: "row" }, q0 ? el("button", { class: "btn danger", onclick: del }, "Elimina") : null, el("span", { style: "flex:1" }),
-            el("button", { class: "btn", onclick: () => { edOpen = null; draw(); } }, "Annulla"),
-            el("button", { class: "btn pri", onclick: save }, q0 ? "Salva" : "Aggiungi")));
+          fl("Spiegazione (si legge dopo aver sbagliato)", explain),
+          fl("Fonte", source), pv, err,
+          el("div", { class: "row" }, q0 ? el("button", { class: "btn danger", type: "button", onclick: del }, "Elimina") : null, el("span", { class: "grow" }),
+            el("button", { class: "btn", type: "button", onclick: () => { edOpen = null; draw(); rowB(q0 && q0.id).focus({ preventScroll: true }); } }, "Annulla"),
+            el("button", { class: "btn pri", type: "button", onclick: save }, q0 ? "Salva" : "Aggiungi")));
         drawOpts();
         return f;
       }
-      async function commit(next, msg) {
+      // un salvataggio alla volta; se non riesce il modulo resta aperto con ciò che è stato scritto e l'errore sopra i tasti
+      let saving = false;
+      async function commit(next, msg, err, id) {
+        if (saving) return;
+        saving = true; err.textContent = "";
+        const bs = [...err.parentNode.querySelectorAll(".btn")]; bs.forEach(b => b.setAttribute("aria-disabled", "true"));
         try {
           const r = await src.saveQuestions(next);
           Q = r && Array.isArray(r.questions) ? r.questions : next;
           edOpen = null; flash(msg);
           const st = statsEl(); if (shell) { shell.stats.replaceWith(st); shell.stats = st; const c = shell.tabs.querySelector('button[data-k="edit"] b'); if (c) c.textContent = String(Q.length); }
-          draw();
-        } catch (e) { alert("Non riesco a salvare: " + (e.message || e)); }
+          draw(); rowB(id).focus({ preventScroll: true });
+        } catch (e) { err.textContent = "Non riesco a salvare: " + (e.message || e); }
+        finally { saving = false; bs.forEach(b => b.removeAttribute("aria-disabled")); }
       }
       draw();
       return el("div", {},
-        el("div", { class: "qtools" }, search, sel, el("button", { class: "btn pri", onclick: () => { edOpen = "new"; draw(); } }, "+ Nuova domanda")),
-        el("div", { class: "note", style: "margin:-.3em 0 .4em" }, "Tocca una domanda per correggerla o eliminarla. Le modifiche valgono per i prossimi quiz, sul computer e sul telefono."),
+        el("div", { class: "qtools" }, search, sel, addB),
+        el("div", { class: "note" }, "Tocca una domanda per correggerla o eliminarla. Le modifiche valgono per i prossimi quiz, sul computer e sul telefono."),
         list);
     }
+    // l'avviso della pagina che ospita il quiz (computer e telefono hanno il loro); altrimenti uno semplice
     function flash(msg) {
-      const t = el("div", { class: "mxq", style: "position:fixed;left:50%;bottom:1.5em;transform:translateX(-50%);z-index:9999;margin:0;padding:0;width:auto;animation:mxqIn .3s both" },
-        el("div", { class: "box", style: "padding:.6em 1em" }, msg));
-      document.body.append(t); setTimeout(() => t.remove(), 1800);
+      if (typeof window.toast === "function") return window.toast(msg);
+      const t = el("div", { class: "mxq flash", role: "status" }, msg);
+      document.body.append(t); setTimeout(() => t.remove(), 2200);
     }
 
-    box.append(el("div", { class: "note", style: "padding:2em 0;text-align:center" }, "Carico le domande…"));
+    box.append(el("div", { class: "empty note", role: "status" }, "Carico le domande…"));
     Promise.all([src.load(), loadKatex(src.katex)]).then(([d]) => {
       Q = (d.questions || []).filter(q => q && q.text && Array.isArray(q.options));
       R = (d.results || []).slice().sort((a, b) => a.time - b.time);
@@ -931,6 +1126,7 @@
     // freccia "indietro" dell'app: da un quiz in corso, da un resoconto o da un'altra scheda si torna alla pagina iniziale del Test.
     // Restituisce true se l'ha gestita (altrimenti l'app esce dal Test).
     const back = () => {
+      if (asking) { asking(false); return true; }   // con la conferma aperta "indietro" vuol dire Annulla
       if (view.running) { root.querySelector(".runtop .btn")?.click(); return true; }   // chiede conferma come "Esci"
       if (view.rid || tab !== "new") { tab = "new"; render(-1); const s = scroller(); s && s.scrollTo({ top: 0 }); return true; }
       return false;

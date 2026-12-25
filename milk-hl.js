@@ -613,10 +613,10 @@
 #mxhl-sheet .q{flex:1}
 #mxhl-sheet .b{background:transparent;border:1px solid rgba(127,127,127,.3);color:inherit;border-radius:9px;padding:5px 10px;cursor:pointer;font:inherit}
 #mxhl-sheet .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
-#mxhl-bar.tb{top:var(--mxhl-top,calc(env(safe-area-inset-top,0px) + 64px));bottom:auto;flex-wrap:nowrap;gap:2px;padding:4px 6px;border-radius:14px;overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
-#mxhl-bar.tb::-webkit-scrollbar{display:none}
-#mxhl-bar .ti{flex:none;width:36px;height:44px;border:0;background:transparent;color:inherit;border-radius:10px;cursor:pointer;display:grid;place-items:end center;padding:0 0 2px;position:relative}
+#mxhl-bar.tb{top:var(--mxhl-top,calc(env(safe-area-inset-top,0px) + 64px));bottom:auto;flex-wrap:wrap;gap:2px;padding:4px 6px;border-radius:14px;justify-content:flex-start}
+#mxhl-bar .ti{flex:none;width:36px;height:44px;margin:0;border:0;background:transparent;color:inherit;border-radius:10px;cursor:pointer;display:grid;place-items:end center;padding:0 0 2px;position:relative}
 #mxhl-bar .ti.ic{place-items:center;padding:0}
+@media (max-width:760px),(pointer:coarse){#mxhl-bar.tb{gap:0}#mxhl-bar .ti{width:44px}}
 #mxhl-bar .ti:disabled{opacity:.3;cursor:default}
 #mxhl-bar .ti:not(:disabled):hover{background:rgba(127,127,127,.14)}
 #mxhl-bar .ti.on{background:rgba(127,127,127,.24)}
@@ -644,26 +644,29 @@
 #mxhl-sheet .b.danger{background:#d2452f;border-color:#d2452f;color:#fff}
 #mxhl-sheet .b.danger:hover{background:#b93a26;color:#fff}
 /* ---- stile MILKeX ---- */
-#mxhl-bar,#mxhl-pop,#mxhl-sheet>div{
-  --hp:var(--panel,var(--glass,#fffcf6));--hp2:var(--panel2,var(--glass2,#f8f3ea));--hi:var(--text,var(--ink,#1d1726));--hm:var(--muted,var(--mut,#7a7385));
-  --hl:var(--line-2,var(--line,rgba(29,23,38,.16)));--ha:var(--accent,var(--orange,#db6a2c));--has:var(--accent-soft,rgba(219,106,44,.12));--hv:var(--purple,var(--violet,#7a4fd0));
+#mxhl-bar,#mxhl-pop,#mxhl-menu,#mxhl-sheet>div{
+  --hp:var(--panel,var(--glass,#fffcf6));--hp2:var(--panel2,var(--glass2,#f8f3ea));--hi:var(--text,var(--ink,#1d1726));--hm:var(--ink-2,var(--muted,#4a4357));
+  --hl:var(--line-2,var(--line,rgba(29,23,38,.16)));--ha:var(--purple,var(--violet,#7a4fd0));--has:var(--purple-soft,rgba(122,79,208,.12));--hv:var(--ha);
   background:var(--hp);color:var(--hi);border:1px solid var(--hl);box-shadow:var(--sh-2,0 14px 36px rgba(29,23,38,.12));
   font-family:var(--font-ui,"Geist",system-ui,sans-serif)}
-#mxhl-bar.tb{border-radius:var(--r-md,16px);padding:4px 8px;gap:2px}
-#mxhl-bar .ti{border-radius:var(--r-sm,10px);color:var(--hm)}
+#mxhl-bar.tb{border-radius:var(--r-lg,12px);padding:4px 8px;gap:2px;width:max-content;box-sizing:border-box}
+#mxhl-bar .ti{border-radius:var(--r-sm,6px);color:var(--hm)}
 #mxhl-bar .ti:not(:disabled):hover{background:var(--hp2);color:var(--hi)}
+:root[data-theme="dark"] #mxhl-bar .tool path:first-child{fill:#75698f}   /* il corpo della penna si stacca dal fondo scuro */
 #mxhl-bar .ti.on{background:var(--has);color:var(--ha);box-shadow:inset 0 -2px 0 var(--ha)}
 #mxhl-bar .ti:focus-visible,#mxhl-pop button:focus-visible{outline:2px solid var(--ha);outline-offset:1px}
 #mxhl-bar .sep{background:var(--hl)}
-#mxhl-bar .tb-st,#mxhl-pop .st{font-family:var(--font-mono,"Geist Mono",monospace);font-size:11.5px;color:var(--hm);opacity:1;font-variant-numeric:tabular-nums}
-#mxhl-bar .b.miss{border:1px solid var(--hv);color:var(--hv);background:transparent;border-radius:999px;padding:4px 10px;font:500 12px var(--font-ui,system-ui)}
-#mxhl-pop{border-radius:var(--r-md,16px);padding:14px;gap:10px;font-size:13px}
+#mxhl-bar .tb-st,#mxhl-pop .st{font-family:var(--font-mono,"Geist Mono",monospace);font-size:12px;color:var(--hm);opacity:1;font-variant-numeric:tabular-nums}
+#mxhl-bar .b.miss{border:1px solid var(--hv);color:var(--hv);background:transparent;border-radius:var(--r-sm,6px);padding:4px 10px;font:500 12px var(--font-ui,"Geist",system-ui)}
+#mxhl-pop{border-radius:var(--r-lg,12px);padding:14px;gap:10px;font-size:13px}
+#mxhl-menu{border-radius:var(--r-md,8px)}#mxhl-menu .b{border-color:var(--hl);border-radius:var(--r-sm,6px)}#mxhl-menu .b:hover{border-color:var(--ha)}
 #mxhl-pop .dot{width:26px;height:26px;border:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
 #mxhl-pop .dot.on{box-shadow:0 0 0 2px var(--hp),0 0 0 4px var(--ha)}
 #mxhl-pop .dot.on::after{display:none}
 .mxhl-op b,.mxhl-idle b{font-family:var(--font-mono,"Geist Mono",monospace);color:var(--hm);opacity:1}
-.mxhl-op input::-webkit-slider-thumb{width:30px;height:22px;border-radius:11px;box-shadow:0 0 0 2px var(--ha),0 1px 4px rgba(0,0,0,.3)}
-.mxhl-op input::-moz-range-thumb{width:30px;height:22px;border-radius:11px;box-shadow:0 0 0 2px var(--ha),0 1px 4px rgba(0,0,0,.3)}
+.mxhl-op input{border-radius:var(--r-sm,6px)}
+.mxhl-op input::-webkit-slider-thumb{width:22px;height:22px;border-radius:3px;box-shadow:0 0 0 2px var(--ha),0 1px 4px rgba(0,0,0,.3)}
+.mxhl-op input::-moz-range-thumb{width:22px;height:22px;border-radius:3px;box-shadow:0 0 0 2px var(--ha),0 1px 4px rgba(0,0,0,.3)}
 .mxhl-pw{gap:6px}
 .mxhl-pw button{width:36px;height:36px;border-radius:var(--r-sm,10px);background:var(--hp2);box-shadow:inset 0 0 0 1px var(--hl)}
 .mxhl-pw button i{background:var(--hi)}
@@ -671,28 +674,39 @@
 .mxhl-pw button.on i{background:var(--ha)}
 .mxhl-idle{color:var(--hm);font-size:12.5px}
 .mxhl-idle b{background:var(--hp2);color:var(--hi);border-radius:8px;font-size:13px}
-#mxhl-pop .b,#mxhl-sheet .b{border:1px solid var(--hl);background:transparent;color:var(--hi);border-radius:var(--r-sm,10px);font:500 13px var(--font-ui,system-ui)}
-#mxhl-pop .b:hover,#mxhl-sheet .b:hover{border-color:var(--ha);color:var(--ha)}
+#mxhl-pop .b,#mxhl-sheet .b{border:1px solid var(--hl);background:transparent;color:var(--hi);border-radius:var(--r-sm,10px);font:500 13px var(--font-ui,"Geist",system-ui)}
+#mxhl-pop .b:hover,#mxhl-sheet .b:hover{background:var(--hp2)}
+#mxhl-pop .b,#mxhl-sheet .b{min-height:36px}#mxhl-sheet .b{padding:6px 14px}
+#mxhl-sheet button:focus-visible,#mxhl-menu button:focus-visible{outline:2px solid var(--ha);outline-offset:2px}
 .mxhl-idle .b{min-width:32px;padding:3px 8px;font-size:16px}
 .mxhl-seg{background:var(--hp2);border-radius:var(--r-sm,10px);padding:3px;box-shadow:inset 0 0 0 1px var(--hl)}
-.mxhl-seg button{font:500 13px var(--font-ui,system-ui);color:var(--hm);border-radius:8px;padding:6px 10px}
+.mxhl-seg button{font:500 13px var(--font-ui,"Geist",system-ui);color:var(--hm);border-radius:8px;padding:6px 10px}
 .mxhl-seg button.on{background:var(--hp);color:var(--hi);box-shadow:var(--sh-1,0 1px 3px rgba(0,0,0,.12))}
 .mxhl-row{background:transparent;border:1px solid var(--hl);border-radius:var(--r-sm,10px);padding:8px 12px;font-size:13px}
 .mxhl-sw{width:40px;height:24px}
-.mxhl-sw i{background:var(--hl);border-radius:12px}
-.mxhl-sw i::after{width:18px;height:18px;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.mxhl-sw i{background:var(--hl);border-radius:var(--r-sm,6px)}
+.mxhl-sw i::after{width:18px;height:18px;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.25)}
 .mxhl-sw input:checked+i{background:var(--ha)}.mxhl-sw input:checked+i::after{transform:translateX(16px)}
-.mxhl-act{background:transparent;border:1px solid transparent;border-radius:var(--r-sm,10px);padding:8px 12px;font:500 13px var(--font-ui,system-ui);color:var(--hi)}
+.mxhl-act{background:transparent;border:1px solid transparent;border-radius:var(--r-sm,10px);padding:8px 12px;font:500 13px var(--font-ui,"Geist",system-ui);color:var(--hi)}
 .mxhl-act:hover{background:var(--hp2);border-color:var(--hl)}
 .mxhl-act:not(.plain):not(.red){color:var(--hv)}
-.mxhl-act.red{color:#d2452f}
+.mxhl-act.red{color:var(--danger-text,#b5302a)}
 #mxhl-sheet{background:rgba(16,12,27,.45)}
-#mxhl-sheet>div{border-radius:var(--r-lg,24px);padding:18px 20px}
+#mxhl-sheet>div{border-radius:var(--r-lg,12px);padding:18px 20px}
+#mxhl-sheet .b.danger{background:var(--danger,#c0392b);border-color:transparent;color:#fff}#mxhl-sheet .b.danger:hover{background:var(--danger-h,#a93226)}
 #mxhl-sheet h3{font:400 20px var(--font-tex,Georgia,serif)}
 #mxhl-sheet p{color:var(--hm)}
 #mxhl-sheet .it{border-top:1px solid var(--hl)}
 #mxhl-sheet .q{font-family:var(--font-tex,Georgia,serif);font-size:15px}
-.mxhl-l i.er{outline-color:var(--accent,#db6a2c)}
+.mxhl-l i.er{outline-color:var(--purple,#7a4fd0)}
+/* col dito: 44px per ciò che si tocca, anche dove il segno resta piccolo */
+@media (max-width:760px),(pointer:coarse){
+#mxhl-pop .b,#mxhl-sheet .b,#mxhl-menu .b,#mxhl-bar .b.miss,.mxhl-seg button,.mxhl-act,.mxhl-row{min-height:44px}
+.mxhl-pw{gap:4px}.mxhl-pw button{width:44px;height:44px}
+.mxhl-op input{height:44px;background-clip:content-box;padding:11px 0;box-sizing:border-box}
+#mxhl-pop .mxhl-dots{gap:18px}#mxhl-pop .dot::after,#mxhl-pop .dot.on::after{content:"";display:block;position:absolute;inset:-9px;border:0;border-radius:0}
+#mxhl-pop .dot.rb{overflow:visible}#mxhl-pop .dot.rb input{inset:-9px;width:44px;height:44px}
+.mxhl-idle .b{min-width:44px}}
 `;
   function addCss() { if (!document.getElementById("mxhl-css")) { const s = document.createElement("style"); s.id = "mxhl-css"; s.textContent = css; document.head.append(s); } }
   const el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a)) { if (n.startsWith("on")) e[n] = v; else if (v != null) e.setAttribute(n, v); } e.append(...k.filter(x => x != null)); return e; };
@@ -1091,6 +1105,7 @@
     function fitBar() {
       if (!bar) return;
       bar.classList.remove("lbl");   // nella barra degli evidenziatori solo icone
+      document.documentElement.style.setProperty("--mxhl-h", bar.offsetHeight + "px");   // su due righe se il pannello è stretto: la ricerca nel PDF si mette sotto
     }
     addEventListener("resize", () => { if (!bar) return; if (opts.barHost) { const r = opts.barHost().getBoundingClientRect(); bar.style.left = (r.left + r.width / 2) + "px"; bar.style.maxWidth = Math.max(280, r.width - 16) + "px"; } fitBar(); });
     if (window.ResizeObserver && opts.barHost) setTimeout(() => { const h = opts.barHost(); if (h) new ResizeObserver(() => dispatchEvent(new Event("resize"))).observe(h); }, 0);
@@ -1129,12 +1144,12 @@
       return new Promise(res => {
         const sh = el("div", { id: "mxhl-sheet", class: "ask" });
         const done = v => { sh.remove(); removeEventListener("keydown", key, true); res(v); };
-        const key = e => { if (e.key === "Escape") { e.preventDefault(); done(false); } else if (e.key === "Enter") { e.preventDefault(); done(true); } };
+        const key = e => { if (e.key === "Escape") { e.preventDefault(); done(false); } };
         sh.onclick = e => { if (e.target === sh) done(false); };
         sh.append(el("div", {}, el("h3", {}, text), el("p", {}, "Puoi sempre tornare indietro con Annulla nella barra."),
           el("div", { class: "row" }, el("button", { class: "b", onclick: () => done(false) }, "Annulla"), el("button", { class: "b danger", onclick: () => done(true) }, okLabel))));
         document.body.append(sh); addEventListener("keydown", key, true);
-        sh.querySelector(".danger").focus();
+        sh.querySelector(".b").focus();   // come nelle altre conferme si parte da Annulla
       });
     }
     async function clearAll() {
