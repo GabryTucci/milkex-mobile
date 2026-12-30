@@ -154,7 +154,7 @@ html.mxfight .gamebtn{display:none!important}
   // un tasto: x e y sono il centro, contati dall'angolo in basso (a destra per i colpi, a sinistra per le frecce)
   const tasto = (k, cls, nome, d, x, y, lato, ic) => `<button class="kb ${cls}" type="button" data-k="${k}" aria-label="${nome}" style="width:${d}px;height:${d}px;${lato}:${x - d / 2}px;bottom:${y - d / 2}px">${face(d)}${ic || ICON[k]}${lato === "right" ? `<b>${nome}</b>` : ""}</button>`;
   const dirSvg = r => `<svg viewBox="0 0 24 24" style="transform:rotate(${r}deg)"><path d="M8 5l8 7-8 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  box.innerHTML = '<canvas class="wld"></canvas><canvas class="hudc"></canvas><div class="fthud"><span class="mxleft"><button class="mxhome" type="button" title="Torna alla home (Esc)" aria-label="Torna alla home">' + (window.MX_HOME_ICON || "⌂") + '<span>Home</span></button></span><span class="sp"></span>' +
+  box.innerHTML = '<canvas class="wld"></canvas><canvas class="hudc"></canvas><div class="fthud"><span class="mxleft"><button class="mxhome" type="button" title="Esci dal gioco (Esc)" aria-label="Esci dal gioco">' + (window.MX_HOME_ICON || "⌂") + '<span>Home</span></button></span><span class="sp"></span>' +
     '<button class="tb" id="ftMoves" type="button">Mosse</button><button class="tb" id="ftPause" type="button">Pausa</button></div>' +
     '<div class="ftpad l">' + tasto("L", "dir", "Indietro", 62, 47, 50, "left", ICON.B) + tasto("R", "dir", "Avanti", 62, 121, 50, "left", ICON.F) + '</div>' +
     // ad arco attorno al pollice: Pugno al centro, gli altri a pari distanza. Presa: Pugno e Calcio insieme, o il punto in mezzo. La Super compare solo quando è pronta
@@ -1100,13 +1100,14 @@ html.mxfight .gamebtn{display:none!important}
     if (v) navigator.vibrate(v);
   }
   // ------------------------------------------------------------------ ciclo
+  const FRA = window.MX_FRA;
   function frame(t) {
     if (box.hidden) return;
-    raf = requestAnimationFrame(frame); if (M0 && !(G && G.net)) return;
+    if (M0 && !(G && G.net)) { raf = FRA(frame, 100); return; }
     // schermi a 90-120 Hz: senza limite il telefono disegnerebbe il doppio dei fotogrammi per niente
     const idle = !G || !G.A || G.paused || G.phase === "over";
     // telefono e tablet: 30 fotogrammi al secondo (il gioco va a tempo reale, quindi alla stessa velocità) e la metà del lavoro; 24 con il risparmio energetico
-    if (last && t - last < (idle ? 120 : ECO ? 40 : TOUCH ? 31 : 15)) return;
+    const passo = idle ? 120 : ECO || TOUCH ? 27 : 15, presto = last && t - last < passo; raf = FRA(frame, presto || passo < 40 ? 0 : 90); if (presto) return;
     if (box.clientWidth !== W || box.clientHeight !== H) size();
     box.classList.toggle("ftmenu", !!over.firstElementChild);   // con una finestra aperta i tasti non la coprono
     box.classList.toggle("ftcine", !!(G && G.A && G.phase === "cine"));
@@ -1546,8 +1547,9 @@ if (TOUCH) { const m = mine(), due = spK() === "2", k = due ? "s2" : "s1", r = M
     if (!G.revived && window.MX_QUIZ) {   // la prima sconfitta si può recuperare rispondendo a una domanda
       G.revived = true; SFX("sbagliato");
       setTimeout(() => {
-        const host = document.createElement("div"); over.replaceChildren(host);
+        if (M0 || box.hidden) return; const host = document.createElement("div"); over.replaceChildren(host);
         window.MX_QUIZ(host, ok => {
+          if (M0 || box.hidden) return;   // nel frattempo si è tornati alla scelta
           if (ok === "restart") { over.innerHTML = ""; if (KX) KX.earn("fight", 10); return scelta(); }
           if (!ok) { over.innerHTML = ""; return endScreen(false); }
           over.innerHTML = "";
@@ -1659,14 +1661,27 @@ if (TOUCH) { const m = mine(), due = spK() === "2", k = due ? "s2" : "s1", r = M
   function close() {
     if (box.hidden) return;
     withVeil(() => {
-      cancelAnimationFrame(raf); viaMenu(); box.hidden = true; MUSIC(false); NET.quit();
+      FRA.via(raf); viaMenu(); box.hidden = true; MUSIC(false); NET.quit();
       document.documentElement.classList.remove("mxplaying", "mxfight"); document.documentElement.style.overflow = "";
     });
   }
+  // un passo indietro con la freccia del telefono: prima la pausa, poi la scelta della mucca. Online si chiede, e per lasciare serve il tasto
+  window.MX_FIGHT_BACK = () => {
+    if (box.hidden) return; if (M0) return false; if (!G) return false;
+    if (G.net && G.phase !== "over") {
+      const p = over.querySelector("#ftNo"); if (p) { p.click(); return true; } if (!G.A) { const c = G.roster ? "net2" : "net"; NET.quit(); G = null; over.innerHTML = ""; scelta(c); return true; }
+      over.innerHTML = `<div><h2>Lasci l'incontro?</h2><p>Online l'incontro non si ferma, e se esci vince l'altra parte.</p><button class="ghost" id="ftSi" type="button">Lascia</button> <button class="go" id="ftNo" type="button">Continua</button></div>`;
+      over.querySelector("#ftNo").onclick = () => { over.innerHTML = ""; }; over.querySelector("#ftSi").onclick = () => { const c = G && G.roster ? "net2" : "net"; NET.quit(); G = null; over.innerHTML = ""; scelta(c); }; return true;
+    }
+    if (G.phase === "fight" && !G.paused) { pause(true); return true; }
+    if (G.phase === "cine" && !G.paused) { cineSkip(); return true; } if (G.phase === "intro") return true;
+    const s = over.querySelector("#ftSel,#ftQuit"); box.querySelectorAll(".mxcd").forEach(x => x.remove()); if (s) s.click(); else { G.paused = false; G.phase = "over"; NET.quit(); scelta(); }
+    return true;
+  };
   window.MX_FIGHT_CLOSE = close; window.MX_FIGHT_TEST = { get G() { return G; }, press, release, now, passo: ms => { CK += ms; if (G.phase === "intro" && CK - G.t0 > 1500) G.phase = "fight"; if (G.phase === "fight") { G.timer -= ms / 1000; if (G.timer <= 0) timeUp(); } if (G.phase !== "cine") update(ms, CK); } };
   window.MX_FIGHT_OPEN = () => withVeil(() => {
     document.documentElement.classList.add("mxplaying", "mxfight"); document.documentElement.style.overflow = "hidden";
-    box.hidden = false; size(); G = null; home(); cancelAnimationFrame(raf); last = 0; raf = requestAnimationFrame(frame);
+    box.hidden = false; size(); G = null; home(); FRA.via(raf); last = 0; raf = FRA(frame);
     if (window.MX_SFX_PRELOAD) window.MX_SFX_PRELOAD("nightmare-colpito", "nightmare-danno", "nightmare-sparo", "clic");
   });
   // per l'icona del gioco in MILKeX Mobile e Games

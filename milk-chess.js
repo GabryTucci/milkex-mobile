@@ -522,7 +522,7 @@ html.mxeco .mxch .rg,html.mxeco .mxch svg.ov .w{animation:none!important}html.no
 
   // ------------------------------------------------------------------ pagina
   const box = document.createElement("div"); box.className = "mxgame mxch"; box.hidden = true;
-  box.innerHTML = `<div class="chud"><span class="mxleft"><button class="mxhome" type="button" title="Torna alla home (Esc)" aria-label="Torna alla home">${window.MX_HOME_ICON || "⌂"}</button></span><h1>Muu<i>-</i>Chess</h1><button class="pill" type="button" id="chRules">Regole</button><button class="pill" type="button" id="chNew">Nuova</button></div>
+  box.innerHTML = `<div class="chud"><span class="mxleft"><button class="mxhome" type="button" title="Esci dal gioco (Esc)" aria-label="Esci dal gioco">${window.MX_HOME_ICON || "⌂"}</button></span><h1>Muu<i>-</i>Chess</h1><button class="pill" type="button" id="chRules">Regole</button><button class="pill" type="button" id="chNew">Nuova</button></div>
     <div class="chmain"><div class="chcol"><div class="pl" id="chOpp"></div><div class="bd" id="chBd" tabindex="0" role="application" aria-label="Scacchiera: frecce per spostarti, Invio per scegliere"></div><div class="pl" id="chMe"></div></div>
     <div class="chside"><div class="msg" id="chMsg" aria-live="polite"></div><div class="ask" id="chAsk"></div><div class="abs" id="chAbs"></div><div class="mvs" id="chMvs"></div><div class="act" id="chAct"></div></div></div>
     <div class="say" id="chSay"></div><div class="cho" id="chO"></div>`;
@@ -788,6 +788,15 @@ html.mxeco .mxch .rg,html.mxeco .mxch svg.ov .w{animation:none!important}html.no
     if (e.key === "ArrowLeft") look((G.view == null ? G.mv.length : G.view) - 1); else if (e.key === "ArrowRight" && G.view != null) look(G.view + 1);
   }, true);
   function ask(t, bs) { const el = $("#chAsk"); el.innerHTML = `<span>${esc(t)}</span>`; for (const [l, fn] of bs) { const b = document.createElement("button"); b.type = "button"; b.className = "pill"; b.textContent = l; b.onclick = () => { closeAsk(); if (fn) fn(); }; el.append(b); } }
+  // un passo indietro con la freccia del telefono: dalla partita si torna al menu, dove resta sospesa; online si chiede sempre
+  window.MX_CHESS_BACK = () => {
+    if (box.hidden) return; const b = over.querySelector("#lX,#nBk,#sBk,#rOk"); if (b) { b.click(); return true; }
+    if (over.querySelector(".chcard")) { home(); return true; } if (!G) return false;
+    if (bd.querySelector(".promo")) promoClose(); else if (arm) { arm = null; closeAsk(); draw(); } else if ($("#chAsk").innerHTML) closeAsk();
+    else if (G.mode === "net" && !G.over) $("#chAct [data-a=quit]")?.click();
+    else { if (G.clk && !G.over && G.mv.length) { G.clk[G.S[E.TURN]] -= now() - G.t0; store(); } home(); }
+    return true;
+  };
   function closeAsk() { $("#chAsk").innerHTML = ""; }
 
   // ------------------------------------------------------------------ fine partita

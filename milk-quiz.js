@@ -1131,6 +1131,6 @@
       if (view.rid || tab !== "new") { tab = "new"; render(-1); const s = scroller(); s && s.scrollTo({ top: 0 }); return true; }
       return false;
     };
-    return { back, reload: () => src.load().then(d => { Q = d.questions || []; R = d.results || []; render(); }) };
+    return { back, dentro: () => !!(asking || view.running || view.rid || tab !== "new"), reload: () => src.load().then(d => { Q = d.questions || []; R = d.results || []; render(); }) };
   };
 })();

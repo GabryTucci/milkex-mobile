@@ -28,10 +28,13 @@
 
   // ---------- i tetti ----------
   // nella home vive nella scena (milk-scene.js), che la disegna a riposo con gli stessi pixel del resto. Qui sopra passa solo quando esce: salto, scatola, lancio
-  const HOMEA = !!window.MX_HOME, HX = window.MX_HOME || {}, spot = () => HOMEA && HX.spot();
+  // nel laboratorio tutto cresce con la finestra (MX_PALCO, in milk-bg.js). KG: quante volte più grande del solito
+  let ST = null, KG = 1; const palco = () => { ST = window.MX_PALCO ? window.MX_PALCO() : null; const k = ST ? ST.k / 1.2 : 1; if (k === KG) return; KG = k; for (const e of document.querySelectorAll(".cowbox")) { e.style.width = 96 * k + "px"; e.style.height = 88 * k + "px"; } };
+  const HOMEA = !!window.MX_HOME, HX = window.MX_HOME || {}, spot = () => HOMEA && HX.spot(), LG = () => !HOMEA && ST && light() && window.MX_GRADONI && window.MX_GRADONI.spot() ? window.MX_GRADONI : null;   // LG: il pascolo a gradoni del laboratorio
   function roofs() {
     const out = [];
     if (HOMEA) { const z = spot(); return z ? [{ a: z.x, b: z.x, y: () => { const q = spot(); return q ? q.y : -200; }, kind: "rule" }] : out; }
+    if (LG()) { const z = LG().spot(), d = ST.d * .15; return [{ a: z.x - d, b: z.x + d, y: () => (window.MX_GRADONI.spot() || z).y, kind: "spot", i: 0 }]; }
     const main = document.querySelector("main"), L = main ? main.getBoundingClientRect().left : 0;
     for (const tr of document.querySelectorAll("#list tr, .screen:not(.leave) .proj")) {
       const r = tr.getBoundingClientRect();
@@ -55,7 +58,7 @@
   // ================== disegno ==================
   // il motore 3D e il modello della mucca: di solito li carica la pagina, altrimenti si caricano da qui
   const HERE = (document.currentScript && document.currentScript.src || "").replace(/milk-cow\.js.*$/, "");
-  [["MX_PX", "milk-pixel.js"], ["MX_F3D", "milk-fight3d.js"], ["MX_COW3", "milk-cow3d.js"]].reduce((p, [g, f]) => p.then(() => window[g] || new Promise(ok => { const s = document.createElement("script"); s.src = HERE + f; s.onload = s.onerror = ok; document.head.append(s); })), Promise.resolve());
+  const pronti = [["MX_PX", "milk-pixel.js"], ["MX_F3D", "milk-fight3d.js"], ["MX_COW3", "milk-cow3d.js"]].reduce((p, [g, f]) => p.then(() => window[g] || new Promise(ok => { const s = document.createElement("script"); s.src = HERE + f; s.onload = s.onerror = ok; document.head.append(s); })), Promise.resolve());
   // Guarda a destra, zoccoli a y = 0. Parametri della posa (tutti continui):
   // p passo · crouch carica del salto · air -1 slancio / +1 atterraggio · tilt · lie 0 in piedi → 1 sdraiata
   // graze 0 testa alta → 1 bruca · chew masticare · closed occhi chiusi · moo 0..1 muggito
@@ -141,6 +144,7 @@
     }
     ctx.restore();
   }
+  let lontano = 1;   // sui gradoni in fondo al pascolo la mucca è più piccola
   function drawAt(x, y, dead, t, s, dir, alpha) {
     const ex = EXC.t0 && t - EXC.t0 < excDur() ? Math.sin(Math.PI * Math.min(1, (t - EXC.t0) / excDur())) : 0;
     if (ex > 0) {
@@ -153,18 +157,18 @@
     ctx.save(); ctx.translate(x, y); ctx.globalAlpha = alpha;
     if (!s.air) {
       const sh = ctx.createRadialGradient(0, 0, 0, 0, 0, 26); sh.addColorStop(0, "rgba(29,23,38,.25)"); sh.addColorStop(1, "rgba(29,23,38,0)");
-      ctx.save(); ctx.scale(1, .2); ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(0, 0, 26, 0, 6.283); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.scale(KG, .2 * KG); ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(0, 0, 26, 0, 6.283); ctx.fill(); ctx.restore();
     }
-    const CS = HOMEA ? (spot() || { k: 1.2 }).k : innerWidth < 700 ? .9 : 1.2; ctx.scale(dir * CS, CS);
+    const CS = HOMEA ? (spot() || { k: 1.2 }).k : ST ? ST.k : innerWidth < 700 ? .9 : 1.2; ctx.scale(dir * CS * lontano, CS * lontano);
     dress(labFit()); drawCow(t, s, !!dead); dress();
     ctx.restore();
-    if (s.closed > .5 && !s.air) { ctx.save(); ctx.globalAlpha = alpha * Math.min(1, (s.closed - .5) * 2); zzz(t, x + dir * 30, y - 30); ctx.restore(); }
+    if (s.closed > .5 && !s.air) { ctx.save(); ctx.globalAlpha = alpha * Math.min(1, (s.closed - .5) * 2); zzz(t, x + dir * 30 * KG, y - 30 * KG); ctx.restore(); }
   }
 
   // ---------- nuvola quantistica del salto ----------
   const N = 320, FOG = Array.from({ length: N }, () => [(Math.random() + Math.random() - 1) * 36, -22 + (Math.random() + Math.random() - 1) * 18, Math.random() * 6.28]);
   function drawFog(t, x, y, k, dir, hot) {
-    const G = HOMEA && ctx.canvas === cv ? (spot() || { k: 1.2 }).k / 1.2 : 1;
+    const G = HOMEA && ctx.canvas === cv ? (spot() || { k: 1.2 }).k / 1.2 : KG;
     for (const [fx, fy, ph] of FOG) {
       const s = .5 + k * (hot ? 1.3 : .9), j = hot ? 3 : 1;
       const px = x + fx * G * s * dir + Math.sin(t * .004 * j + ph) * 5 * k * j, py = y + fy * G * s + Math.cos(t * .005 * j + ph) * 5 * k * j;
@@ -235,20 +239,65 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
   const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  const dormi = ms => { setTimeout(() => requestAnimationFrame(frame), ms); }; let pulita = 0;
   let last = 0, roofCache = null, roofAt = 0;
   function frame(t) {
-    requestAnimationFrame(frame);
-    if (RCL.contains("mxplaying") && !RCL.contains("mxmini")) return;   // coperta da un gioco: ferma
-    if (window.MX_PLAYGROUND) { const on = MX_PLAYGROUND(); dock.style.display = on ? "" : "none"; if (!on) { big.hidden = true; tSling.classList.remove("on"); } }
+    if (RCL.contains("mxplaying") && !RCL.contains("mxmini")) return void dormi(300);   // coperta da un gioco: ferma
+    const fuori = window.MX_PLAYGROUND && !MX_PLAYGROUND(); fuori ? dormi(100) : requestAnimationFrame(frame);
+    if (window.MX_PLAYGROUND) { const on = MX_PLAYGROUND(); dock.style.display = on ? "" : "none"; if (!on) { big.hidden = true; tSling.classList.remove("on"); RCL.remove("ucanon"); RAYS.length = FX.length = 0; } }
+    palco(); mostraSpet();
+    if (fuori) { if (!pulita) { pulita = 1; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); } return; } pulita = 0;   // nelle altre schermate la tela resta vuota: si pulisce una volta sola
     const ok = cowFrame(t);
     if (ok !== false && !off() && !(window.MX_PLAYGROUND && !window.MX_PLAYGROUND())) { if (light()) drawGadgets(t); else spaceCow(t); }
   }
+  /* Gli stati di Mimì sono quelli di un elettrone nell'atomo: E1 è a terra, più si sale più i livelli sono vicini. Un colpo la porta su di uno;
+     se non arriva altro, ricade a terra in una volta sola ed emette un fotone, tanto più energetico quanto più in alto era */
+  const RIGA = { 2: "#ff5340", 3: "#ffb52e", 4: "#35c98a", 5: "#7d6bff" }, NOMI = { 2: "rossa", 3: "gialla", 4: "verde", 5: "viola" };
+  const quota = (n, y0) => [0, 1, 1.8, 2.44, 2.95][n - 1] / 2.95 * (ST ? Math.max(56, Math.min(320, y0 - 68 - 46 * ST.k)) : Math.max(56, Math.min(250, y0 - 96)));
+  const alzabile = () => !cow.jump || !!cow.jump.lv && (cow.jump.fase === "su" || cow.jump.fase === "alto") && cow.jump.n < 5;
+  // nella home, con il pascolo in vista, i livelli sono i suoi gradoni (quelli dell'oscillatore armonico): sale di gradone in gradone verso il fondo
+  function gradoni(t, G) {
+    const HX = LG() || window.MX_HOME, j = cow.jump, base = { ...pose, walk: 0, lie: 0, graze: 0, closed: 0, chew: 0, moo: 0, crouch: 0 }, vai = f => { j.fase = f; j.t0 = t; }, da = j.dp || G[0], k0 = (HX.spot() || { k: 1 }).k, passo = (A, B, u, h) => { const e = sm(u); return { x: A.x + (B.x - A.x) * e, y: A.y + (B.y - A.y) * e - Math.sin(Math.PI * u) * h, k: Math.round((A.k + (B.k - A.k) * e) * 24) / 24 }; };
+    let p = G[0], P = base, dx = 0, u = 0; const su = G[j.n - 1]; if (!j.via) { j.via = HX.away = true; HX.light(0, "", 1); }   // la scena smette subito di disegnarla, e la riprende appena è a terra
+    if (j.fase === "su") { u = Math.min(1, (t - j.t0) / 420); p = passo(da, su, u, 34 * KG); P = u < .85 ? { ...base, air: u < .5 ? -1 : 1, tilt: .16 * (u - .5) } : base; if (u >= 1) vai("alto"); }
+    else if (j.fase === "alto") { u = (t - j.t0) / (1500 * (LAB("lungo") ? 2 : 1)); p = j.n > 4 ? { ...su, y: su.y + Math.sin((t - j.t0) * .006) * 3 } : su; if (j.n > 4) P = { ...base, air: .35 }; dx = u > .72 ? Math.sin(t * .09) * 2 : 0; if (u >= 1) { vai("giu"); j.dp = p; emetti(p.x, p.y - 34 * p.k * KG, j.n, t); } }
+    else if (j.fase === "giu") { u = Math.min(1, (t - j.t0) / 520); p = passo(da, G[0], u, 22 * KG); P = { ...base, air: 1, tilt: .16 * (1 - u) }; if (u >= 1) vai("terra"); }
+    else { u = (t - j.t0) / 240; P = { ...base, crouch: Math.sin(Math.min(1, u) * Math.PI) * .8 }; if (u >= 1) { cow.jump = null; HX.away = false; HX.light(0, "", 1); startStay(t); } }
+    j.p = p; j.off = G[0].y - p.y; const alto = j.fase === "su" || j.fase === "alto"; if (cow.jump) HX.light(alto && j.n < 5 ? j.n - 1 : 0, RIGA[j.n]);
+    if (G.righe) {   // telefono: i livelli sono le righe dei progetti, e quella dov'è arrivata si accende
+      const [a, b] = G.righe; for (let n = 2; n <= Math.min(5, j.n + 1); n++) { const qui = alto && n === j.n, y = Math.round(G[n - 1].y); ctx.fillStyle = qui ? RIGA[n] : "rgba(106,66,192,.45)"; for (let x = a; x < b; x += 8) ctx.fillRect(x, y - (qui ? 1 : 0), Math.min(b - x, qui ? 8 : 4), qui ? 4 : 2);
+        const T = window.MX_PX; if (T && qui) { T.text(ctx, "E", b - 22, y - 16, { s: 2, c: "#1d1726", o: "" }); T.text(ctx, n, b - 9, y - 9, { s: 1, c: "#1d1726", o: "" }); } }
+    } else if (alto && j.n > 4) { ctx.fillStyle = RIGA[5]; for (let i = -6; i < 6; i++) ctx.fillRect(Math.round(su.x + i * 8 * KG), Math.round(su.y / 2) * 2 + 2, Math.ceil(6 * KG), 4); }
+    if (alto && Math.random() < .3) scintilla(p.x + (Math.random() - .5) * 90 * p.k, p.y - Math.random() * 70 * p.k, 0, -.03, RIGA[j.n], 420);
+    window.MILK_COW = { x: p.x, y: p.y + 22 * KG - 15 * k0 * p.k, foot: G[0].y }; lontano = p.k; try { drawAt(p.x + dx, p.y, cow.dead, t, P, cow.dir, 1); } finally { lontano = 1; }
+  }
+  function livello(t) {
+    if (HOMEA) { spot(); const G = HX.steps && HX.steps(); if (G) return gradoni(t, G); if (HX.light) HX.light(0); }
+    if (LG()) return gradoni(t, LG().steps(cow.x));
+    const j = cow.jump, y0 = cow.roof.y(), q = quota(j.n, y0), base = { ...pose, walk: 0, lie: 0, graze: 0, closed: 0, chew: 0, moo: 0, crouch: 0 }, vai = f => { j.fase = f; j.t0 = t; }; let u = 0, P = base, dx = 0; cow.x = Math.max(cow.roof.a, Math.min(cow.roof.b, cow.x));
+    if (j.fase === "su") { u = Math.min(1, (t - j.t0) / 380); const e = 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2; j.off = j.da + (q - j.da) * e; P = { ...base, air: -1, tilt: -.22 * (1 - u) }; if (u >= 1) vai("alto"); }
+    else if (j.fase === "alto") { const d = 1500 * (LAB("lungo") ? 2 : 1); u = (t - j.t0) / d; j.off = q + Math.sin((t - j.t0) * .006) * 3; dx = u > .72 ? Math.sin(t * .09) * 2 : 0; P = { ...base, air: .35 };
+      if (u >= 1) { vai("giu"); j.da = j.off; emetti(cow.x, y0 - j.off - 30 * KG, j.n, t); } }
+    else if (j.fase === "giu") { u = Math.min(1, (t - j.t0) / 460); j.off = j.da * (1 - u * u); P = { ...base, air: 1, tilt: .16 * (1 - u) }; if (u >= 1) { j.off = 0; vai("terra"); } }
+    else { u = (t - j.t0) / 240; P = { ...base, crouch: Math.sin(Math.min(1, u) * Math.PI) * .8 }; if (u >= 1) { cow.jump = null; startStay(t); } }
+    livelli(j, y0); if (Math.random() < .3 && j.off > 8) scintilla(cow.x + (Math.random() - .5) * 60, y0 - j.off - Math.random() * 44, 0, -.03, RIGA[j.n], 420);
+    window.MILK_COW = { x: cow.x, y: y0 - j.off - (HOMEA ? 38 : 0), foot: y0 }; drawAt(cow.x + dx, y0 - j.off, cow.dead, t, P, cow.dir, 1);
+  }
+  // le righe dei livelli, a quadretti, con E1, E2… di fianco
+  function livelli(j, y0) {
+    const T = window.MX_PX, sale = cow.x < 110;
+    for (let n = 1; n <= Math.min(5, j.n + 1); n++) { const y = Math.round((y0 - quota(n, y0)) / 2) * 2 + 2, qui = n === (j.fase === "giu" || j.fase === "terra" ? 1 : j.n); ctx.globalAlpha = qui ? 1 : .42; ctx.fillStyle = qui ? RIGA[n] || "#6a42c0" : "#6a42c0";
+      for (let i = -7; i < 7; i++) ctx.fillRect(Math.round(cow.x + i * 8 * KG), y, Math.ceil((qui ? 8 : 4) * KG), qui ? 4 : 2);
+      if (T && (qui || quota(2, y0) > 34)) { const X = Math.round(cow.x + (sale ? 64 * KG : -64 * KG - 22)); T.text(ctx, "E", X, y - 8, { s: 2, c: qui ? "#1d1726" : "#6a42c0", o: "" }); T.text(ctx, n, X + 13, y - 1, { s: 1, c: qui ? "#1d1726" : "#6a42c0", o: "" }); } }
+    ctx.globalAlpha = 1;
+  }
+  const vivo = () => !light() ? !!(AST.drag || AST.volo || AST.giu || AST.free || FX.length) : (RAYS.length > 0 || FX.length > 0 || !!cow.jump || !!BOX.anim || canOn());
   function cowFrame(t) {
-    if (t - last < (!document.hasFocus() ? 100 : RCL.contains("mxeco") ? 62 : 41)) return false;
+    if (t - last < (vivo() ? RCL.contains("mxeco") ? 30 : 7 : !document.hasFocus() ? 100 : RCL.contains("mxeco") ? 62 : 41)) return false;
     const dt = Math.min(80, t - last); last = t;
     ctx.setTransform(D, 0, 0, D, 0, 0); ctx.clearRect(0, 0, W, H);
     if (innerWidth !== W || innerHeight !== H) size();
-    if (HOMEA) { HX.away = light() ? BOX.state !== "out" || !!BOX.anim || !!cow.jump || !!EXC.t0 : !!(AST.drag || AST.free); if (HX.bar) HX.away = true; HX.dead = cow.dead; HX.pose = null; }
+    if (HOMEA) { HX.away = light() ? BOX.state !== "out" || !!BOX.anim || !!cow.jump : !!(AST.drag || AST.free); if (HX.bar) HX.away = true; HX.dead = cow.dead; HX.pose = null; }
     if (off() || !document.querySelector("main") || (window.MX_PLAYGROUND && !window.MX_PLAYGROUND())) return;
     if (!light()) return true;
     if (!roofCache || t - roofAt > 400) { roofCache = roofs(); roofAt = t; }   // misurare la pagina costa: ogni 0,4 s basta
@@ -257,7 +306,7 @@
     if (!cow.jump) {
       const cur = cow.roof && rs.find(r => same(r, cow.roof));
       if (!cur) { cow.roof = rs.find(r => r.kind === "row") || rs[0]; cow.x = HOMEA ? cow.roof.a : cow.roof.a + 40; startStay(t); }
-      else cow.roof = cow.roof.kind === cur.kind && cow.roof.i === cur.i && cow.roof.kind === "spot" ? cow.roof : cur;
+      else cow.roof = cow.roof.kind === cur.kind && cow.roof.i === cur.i && cow.roof.kind === "spot" ? Object.assign(cow.roof, { a: cur.a, b: cur.b }) : cur;
     }
     for (const k in want) pose[k] += (want[k] - pose[k]) * Math.min(1, dt / RATE[k] * 2.2);
     drawMoos(t);
@@ -272,8 +321,8 @@
       if (u >= 1) { BOX.anim = null; if (a.in) boxClose(); else cow.until = t + 6000; }
       return;
     }
-    if (BOX.state === "boxed") return;
-    if (HOMEA && !cow.jump) cow.x = cow.roof.a;   // la pagina si è mossa: la mucca sta dov'è la scena
+    if (BOX.state === "boxed") { if (ST) { const x = Math.round((cow.roof.a + cow.roof.b) / 2), y = Math.round(cow.roof.y()); if (Math.abs(x - BOX.x) + Math.abs(y - BOX.y) > 3) { BOX.x = x; BOX.y = y; paintTools(); } } return; }   // la scatola resta sul palco anche se la finestra cambia
+    if (HOMEA && !(cow.jump && !cow.jump.lv)) cow.x = cow.roof.a;   // la pagina si è mossa: la mucca sta dov'è la scena
     window.MILK_COW = { x: cow.x, y: cow.roof.y() - (HOMEA ? 38 : 0), foot: cow.roof.y() };
 
     if (DRAG) {
@@ -283,20 +332,11 @@
       drawFog(t, DRAG.x, DRAG.y + 22, fog, cow.dir, true);
       return;
     }
-    window.MILK_JUMP = cow.jump ? (cow.jump.home ? "andata" : cow.jump.hot ? "ritorno" : "salto") : "";
-    if (cow.kick && !cow.jump) {                      // colpita: salto immediato, senza prepararsi
-      cow.kick = false;
-      // sui progetti: livello subito sopra (il più vicino più in alto); sugli orbitali come prima
-      const y0 = cow.roof.y();
-      const up = cow.roof.kind === "row" ? rs.filter(r => r.kind === "row" && !same(r, cow.roof) && r.y() < y0 - 4).sort((a, b) => b.y() - a.y())[0] : null;
-      const to = cow.roof.kind === "row" ? up : HOMEA ? rs[0] : pickRoof(rs, cow.roof);
-      if (to) {
-        const x1 = to.kind === "spot" ? (to.a + to.b) / 2 : Math.max(to.a, Math.min(to.b, cow.x + (Math.random() - .5) * 260));
-        cow.dir = x1 >= cow.x ? 1 : -1;
-        cow.jump = { t0: t - 250, dur: 1500, x0: cow.x, y0: cow.roof.y(), x1, to, h: HOMEA ? Math.min(90, cow.roof.y() - 80) : 130 + Math.abs(x1 - cow.x) * .3, hot: true, home: { roof: cow.roof, x: cow.x } };
-      } else { EXC.t0 = t; EXC.dur = 700; }
-      Object.assign(pose, { lie: 0, graze: 0, closed: 0, walk: 0 }); Object.assign(want, ACTS.stand, { walk: 0 }); cow.act = null;
+    if (cow.kick) {                                   // colpita: sale di un livello; se è già eccitata, di uno ancora
+      cow.kick = false; const j = cow.jump;
+      if (!j || alzabile()) { cow.jump = { lv: 1, n: j ? j.n + 1 : 2, fase: "su", t0: t, da: j ? j.off : 0, off: j ? j.off : 0, dp: j && j.p }; Object.assign(pose, { lie: 0, graze: 0, closed: 0, walk: 0 }); Object.assign(want, ACTS.stand, { walk: 0 }); cow.act = null; }
     }
+    if (cow.jump && cow.jump.lv) return livello(t);
     if (cow.jump) {
       // carica → stacco e subito nuvola → si ricompone prima di toccare → ammortizza
       const j = cow.jump, u = Math.min(1, (t - j.t0) / j.dur);
@@ -307,23 +347,12 @@
       else if (u < .74) {
         const fade = sm((u - .14) / .08);
         if (fade < 1) drawAt(x, y, before, t, { ...base, crouch: 0, air: -1, tilt: -.25 }, cow.dir, 1 - fade);
-        drawFog(t, x, y, Math.max(fade, .001), cow.dir, j.hot);
+        drawFog(t, x, y, Math.max(fade, .001), cow.dir);
       } else if (u < .88) {
         const app = sm((u - .74) / .14);
-        drawFog(t, x, y, 1 - app, cow.dir, j.hot);
+        drawFog(t, x, y, 1 - app, cow.dir);
         drawAt(x, y, after, t, { ...base, crouch: 0, air: 1, tilt: .2 }, cow.dir, app);
       } else drawAt(x, ty, after, t, { ...base, crouch: Math.sin((u - .88) / .12 * Math.PI) * .8 }, cow.dir, 1);
-      if (u >= 1 && j.hot && j.home) {                    // tocca l'altro orbitale e rimbalza subito indietro
-        cow.roof = j.to; cow.x = j.x1; cow.dead = after;
-        const h = j.home, x1 = Math.max(h.roof.a, Math.min(h.roof.b, h.x));
-        cow.dir = x1 >= cow.x ? 1 : -1;
-        cow.jump = { t0: t - 180, dur: 1250, x0: cow.x, y0: ty, x1, to: h.roof, h: HOMEA ? Math.min(80, ty - 80) : 110 + Math.abs(x1 - cow.x) * .25, hot: true };
-        return;
-      }
-      if (j.hot && !j.home && !j.emitted && u >= .45) {   // scende verso lo stato di partenza: il fotone parte durante la discesa
-        j.emitted = true; const a = -Math.PI / 2 + (Math.random() - .5) * 2.2;
-        RAYS.push({ x, y: y - 26, vx: Math.cos(a), vy: Math.sin(a), sp: .4, t0: t, kind: "photon" });
-      }
       if (u >= 1) { cow.roof = j.to; cow.x = j.x1; cow.dead = after; cow.jump = null; Object.assign(pose, { crouch: 0, lie: 0, graze: 0, closed: 0 }); startStay(t); }
       return;
     }
@@ -338,7 +367,7 @@
       // ogni tanto muggisce (sveglia e con la testa alzata)
       if (!still && pose.closed < .2 && pose.graze < .3 && t > cow.nextMoo && Math.random() < dt / 9000) {
         cow.nextMoo = t + 6000; want.moo = 1; setTimeout(() => { want.moo = 0; }, 900);
-        moos.push({ t0: t + 250, x: cow.x + cow.dir * 30, y: y - 30, dir: cow.dir });
+        moos.push({ t0: t + 250, x: cow.x + cow.dir * 30 * KG, y: y - 30 * KG, dir: cow.dir });
       }
     } else if (!still && !EXC.t0) {
       pose.p += dt * (cow.dead ? .007 : .009) * pose.walk;
@@ -367,19 +396,60 @@
   const BOX = { state: "out", anim: null, x: 0, y: 0, measured: null };
   try { Object.assign(BOX, JSON.parse(localStorage.getItem("milkex.cowbox") || "{}"), { anim: null }); } catch { }
   const saveBox = () => { try { localStorage.setItem("milkex.cowbox", JSON.stringify({ state: BOX.state, x: BOX.x, y: BOX.y, measured: BOX.measured })); } catch { } };
-  const boxSvg = open => `<svg viewBox="0 0 80 72"><defs><linearGradient id="bxf${open ? 1 : 0}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcaa70"/><stop offset="1" stop-color="#b98048"/></linearGradient>
-<linearGradient id="bxs${open ? 1 : 0}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c48c52"/><stop offset="1" stop-color="#9c6634"/></linearGradient></defs>
-<ellipse cx="40" cy="68" rx="32" ry="3.5" fill="#1d1726" opacity=".12"/>
-<path d="M8 30h46v36H8z" fill="url(#bxf${open ? 1 : 0})" stroke="#2a2236" stroke-width="1.6" stroke-linejoin="round"/>
-<path d="M54 30l18-10v36l-18 10z" fill="url(#bxs${open ? 1 : 0})" stroke="#2a2236" stroke-width="1.6" stroke-linejoin="round"/>
-${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h44l9 15z" fill="#e2b47c" stroke="#2a2236" stroke-width="1.6" stroke-linejoin="round"/><path d="M54 30l18-10-3-15-19 11z" fill="#d29d62" stroke="#2a2236" stroke-width="1.6" stroke-linejoin="round"/>'
-       : '<path d="M8 30l18-10h46l-18 10z" fill="#e2b47c" stroke="#2a2236" stroke-width="1.6" stroke-linejoin="round"/><path d="M31 30l18-10" stroke="#c9a46e" stroke-width="5"/>'}
-<text x="31" y="54" text-anchor="middle" font-family="Latin Modern,serif" font-style="italic" font-size="17" fill="#2a2236" opacity=".75">|ψ⟩</text>
-<path d="M14 36h8M14 40h5" stroke="#2a2236" stroke-width="1.2" opacity=".35"/></svg>`;
-  const scanSvg = `<svg viewBox="0 0 80 64"><rect x="4" y="4" width="62" height="46" rx="9" fill="#1d1726"/>
-<rect x="10" y="10" width="50" height="34" rx="5" fill="#0d2a33" stroke="#47c6d6" stroke-width="1.2"/>
-<path d="M14 27h42" stroke="#47c6d6" stroke-width="1" opacity=".6"/><circle cx="35" cy="27" r="7" fill="none" stroke="#47c6d6" stroke-width="1.2" opacity=".8"/>
-<rect x="28" y="50" width="14" height="12" rx="3" fill="#2a2236"/><circle cx="62" cy="8" r="2.4" fill="#f0884a"/></svg>`;
+  // ---------- gli attrezzi in pixel 3D: stesso motore della mucca (MX_F3D). Un'unità è un pixel del disegno
+  const ART = new Map(), VERDE = "#b8ff4a", F3 = () => window.MX_F3D;
+  const arte = (k, w, h, ax, ay, fn, o) => { let f = ART.get(k); if (f) return f; if (!F3()) return null; if (ART.size > 700) ART.clear(); F3().rim("#fff0d2"); f = F3().prop(w, h, ax, ay, o && o.s || 1, fn, { th: 2.2, ...o }); F3().rim(""); f.ax = Math.round(f.ax); f.ay = Math.round(f.ay); ART.set(k, f); return f; };
+  const PSI = ["#...........#..", "#..#..#..#...#.", "#..#..#..#...#.", "#..#..#..#....#", "#..#..#..#....#", "#...#####....#.", "#.....#......#.", "#.....#.....#.."];
+  // la scatola di cartone, chiusa col nastro o con le quattro alette aperte
+  function scatola(M, A, open) {
+    const c = A.mat("#dba569", "#a4683a"), l = A.mat("#c48a50", "#8a5530"), d = A.mat("#5b3a28", "#2c1b1a"), t = A.mat("#8d62e0", "#5534a0"), i = A.mat("#33233f", "#1d1430"), al = A.mat("#edc084", "#b97f49"), Q = A.RY(A.RX(M, -.42), -.5);
+    const pf = (u, v) => { const X = Math.floor(u * 27) - 6, Y = Math.floor(v * 21) - 7; return PSI[Y] && PSI[Y][X] === "#" ? i : !open && Math.abs(u - .5) < .09 && v < .2 ? t : 0; };
+    if (!open) return A.box(Q, -14, -22, -11, 28, 22, 22, { a: c, f: c, r: l, l, u: al, pf, pu: (u, v) => Math.abs(u - .5) < .09 ? t : Math.abs(v - .5) < .025 ? l : 0 });
+    A.box(Q, -14, -22, -11, 28, 22, 22, { a: c, f: c, r: l, l, u: d, pf });
+    const ala = (P, N) => A.quad(Q, P, N, al, null, 1);
+    ala([[-14, -22, 11], [14, -22, 11], [15, -16, 18], [-15, -16, 18]], [0, -.8, .6]); ala([[-14, -22, -11], [14, -22, -11], [15, -31, -15], [-15, -31, -15]], [0, .3, .95]);
+    ala([[14, -22, 11], [14, -22, -11], [22, -27, -11], [22, -27, 11]], [-.5, -.86, 0]); ala([[-14, -22, 11], [-14, -22, -11], [-22, -27, -11], [-22, -27, 11]], [.5, -.86, 0]);
+  }
+  // lo scanner: una cornice robusta, lo schermo con la mucca in radiografia, il manico e la spia
+  const OSSA = ["..........##..", ".........#.##.", ".#.#.#.#.####.", "############..", "#.#.#.#.#.#...", "..#.#...#.#...", "..#.#...#.#...", "..#.#...#.#..."];
+  function scanner(M, A, luce = 6) {
+    const n = A.mat("#4a3d68", "#2a2140", 1), v = A.mat("#8d62e0", "#5534a0", 1), sc = A.mat("#0f3a48", "", 0, 1), r = A.mat("#1c5a6a", "", 0, 1), o = A.mat("#a8f4ff", "", 0, 1), li = A.mat("#47c6d6", "", 0, 1), Q = A.RY(A.RX(M, -.22), -.38);
+    A.box(Q, -19, -31, -3, 38, 28, 7, { a: n }); A.box(Q, -15.5, -28, 4, 31, 22, .8, { a: sc, pf: (u, w) => { const X = Math.floor(u * 31), Y = Math.floor(w * 22); if (Y === luce * 2 + 3) return li; const q = OSSA[Y - 7]; return q && q[X - 8] === "#" ? o : X % 6 === 0 || Y % 6 === 0 ? r : 0; } });
+    A.box(Q, -5, -3, -2, 10, 9, 5, { a: v }); A.box(Q, -6.5, 5, -2.6, 13, 3, 6.2, { a: n });
+    for (const x of [-19, 15]) A.box(Q, x, -31, 3.4, 4, 4, 1.8, { a: v }); A.ell(Q, 12, -33, 0, 2.4, 2.4, 2.4, A.mat("#f2914f", "#a84b17", 1));
+  }
+  // il cannone. a: direzione della canna; rin: rinculo; luce: quanto brilla il nucleo
+  function canna(M, A, rin, luce) {
+    const me = A.mat("#a79bc4", "#5c4c86", 1), sc = A.mat("#4a3d68", "#2a2140", 1), an = A.mat("#8d62e0", "#5534a0", 1), u = A.mat(luce ? "#dcff9a" : VERDE, "", 0, 1), ne = A.mat("#1d1430"), Q = A.T(M, 0, rin, 0);
+    A.loft(Q, [[5, 0, 7.5, 7.5], [3, 0, 8.6, 8.6], [-4, 0, 8.6, 8.6], [-8, 0, 7, 7], [-26, 0, 5.8, 5.8], [-27, 0, 7.6, 7.6], [-32, 0, 7.6, 7.6], [-33, 0, 6.4, 6.4]], 20, me, (q, y) => y < -27 ? an : y > -3 ? sc : y < -9 && y > -25 && q > .55 && q < 1.75 ? Math.floor(-y) % 5 === 0 ? sc : u : 0);
+    A.ell(Q, 0, -33, 0, 5, .8, 5, ne);
+  }
+  function affusto(M, A, luce) {
+    const w = A.mat("#4a3d68", "#2a2140", 1), le = A.mat("#db6a2c", "#8a3f14"), or = A.mat("#f2914f", "#a84b17", 1), u = A.mat(luce ? "#dcff9a" : VERDE, "", 0, 1), Q = A.RY(M, -.35);
+    A.quad(Q, [[-9, -1, 6], [9, -1, 6], [17, 19, 6], [-17, 19, 6]], [0, 0, 1], w); A.box(Q, -17, 15, -8, 34, 5, 14, { a: w });
+    for (const x of [-15, 15]) { const R = A.T(Q, x, 15, 8); A.ell(R, 0, 0, 0, 8, 8, 2.6, le, (a, b) => { const d = Math.hypot(a, b); return d < .26 ? or : d > .74 ? w : Math.abs(a) < .13 || Math.abs(b) < .13 ? or : 0; }); }
+    A.ell(Q, 0, 0, 9, 6, 6, 3.4, w); A.ell(Q, 0, 0, 11.4, 3.4, 3.4, 2.2, u);
+  }
+  // punto fisso della canna, nel disegno del cannone: 96 × 74 pixel, ognuno vale 2 px dello schermo
+  const CX = 48, CY = 50, cannone = (a, rin, luce, w = 96, h = 74, x = CX, y = CY, s = 1) => arte(["can", a.toFixed(3), rin, luce, s].join(), w, h, x, y, (M, A) => { canna(A.RZ(A.T(M, 0, 0, -1), a + Math.PI / 2), A, rin, luce); affusto(M, A, luce); }, { s });
+  // il proiettile: bossolo di metallo e punta di uranio che brilla; gira su sé stesso mentre vola
+  const proiettile = (a, giro, col) => arte(["pro", a, giro, col].join(), 44, 44, 22, 22, (M, A) => {
+    const me = A.mat("#c9c0dc", "#6f6190", 1), an = A.mat("#8d62e0", "#5534a0", 1), u = A.mat(col, "", 0, 1), u2 = A.mat("#f6ffe0", "", 0, 1), Q = A.RY(A.RZ(M, a + Math.PI / 2), giro * Math.PI / 6);
+    A.loft(Q, [[9, 0, 3.6, 3.6], [8, 0, 4.8, 4.8], [0, 0, 4.8, 4.8], [-1, 0, 4.2, 4.2], [-6, 0, 3.4, 3.4], [-10, 0, 1.6, 1.6], [-11, 0, .2, .2]], 16, me, (q, y) => y < -1 ? Math.sin(q * 3 + y) > .8 ? u2 : u : y > 5 && y < 7 ? an : Math.sin(q * 2) > .86 ? u : 0);
+  }, { th: 3 });
+  // il fotone: un pacchetto d'onda, cioè un tubo che ondeggia e si spegne ai due capi, con un nucleo di luce davanti
+  const fotone = (a, f, col) => arte(["fot", a, f, col].join(), 76, 76, 38, 38, (M, A) => {
+    const c = A.mat(col, "", 1), l = A.mat(col, "", 0, 1), b = A.mat("#fffdf2", "", 0, 1), Q = A.RZ(M, a), P = [], r = []; for (let i = 0; i <= 34; i++) { const x = 12 - i * 1.25, k = Math.sin(Math.PI * Math.min(1, (i + 2) / 37)); P.push([x, Math.sin(i * .5 + f * Math.PI / 4) * 8 * k, Math.cos(i * .5 + f * Math.PI / 4) * 5 * k]); r.push(.7 + 1.5 * k); }
+    A.limb(Q, P, r, c); A.ell(Q, 15, 0, 0, 5.4, 5.4, 5.4, l, (u, v, w) => u * -.4 + v * -.6 + w * .7 > .66 ? b : 0);
+  }, { th: 4 });
+  const posa = (f, x, y, p = ST && ST.k > 2 ? 3 : 2) => { if (!f) return; const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; const X = Math.round((x - f.ax * p) * D) / D, Y = Math.round((y - f.ay * p) * D) / D; ctx.drawImage(f.c, X, Y, f.w * p, f.h * p); ctx.imageSmoothingEnabled = sm; };
+  // un disegno dentro a un svg, così prende le misure di chi lo contiene. w, h: pixel del disegno
+  const inSvg = (f, w, h, ax, ay) => { if (!f) return `<svg viewBox="0 0 ${w} ${h}"></svg>`; if (!f.u) f.u = f.c.toDataURL(); return `<svg viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges"><image href="${f.u}" x="${ax - f.ax}" y="${ay - f.ay}" width="${f.w}" height="${f.h}" style="image-rendering:pixelated"/></svg>`; };
+  const boxSvg = open => inSvg(arte("box" + open, 60, 56, 30, 48, (M, A) => scatola(M, A, open)), 48, 44, 24, open ? 38 : 36);
+  const scanSvg = () => inSvg(arte("scan", 60, 60, 30, 42, (M, A) => scanner(M, A)), 48, 44, 24, 34);
+  // icone in basso a destra: disegnate della misura giusta, un pixel del disegno per ogni pixel dello schermo
+  const ICO = () => HOMEA ? [32, 30] : innerWidth < 700 ? [34, 30] : [46, 42];
+  const icona = (k, fn, s0, dx, dy) => { const [w, h] = ICO(), s = s0 * Math.min(w / 46, h / 42); return inSvg(arte("ico" + k + w, w + 20, h + 20, w / 2 + 10, h / 2 + 10, (M, A) => fn(A.T(M, dx, dy, 0), A), { s, th: 2.4 }), w, h, w / 2, h / 2); };
   const css = document.createElement("style");
   css.textContent = `
 .cowdock{position:fixed;right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:70;display:flex;gap:10px;align-items:flex-end}
@@ -387,9 +457,9 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
 .cowtool:hover{transform:translateY(-2px)}
 .cowtool svg{width:46px;height:42px;pointer-events:none}
 .cowtool[hidden],.cowbox[hidden]{display:none}
-.cowfloat{position:fixed;z-index:80;width:88px;height:80px;pointer-events:none;transform:translate(-50%,-70%);filter:drop-shadow(0 10px 16px rgba(29,23,38,.25))}
+.cowfloat{position:fixed;z-index:80;width:96px;height:88px;pointer-events:none;transform:translate(-50%,-70%);filter:drop-shadow(0 10px 16px rgba(29,23,38,.25))}
 .cowfloat svg{width:100%;height:100%}
-.cowbox{position:fixed;z-index:65;width:84px;height:76px;transform:translate(-50%,-92%);cursor:pointer;filter:drop-shadow(0 6px 10px rgba(29,23,38,.18))}
+.cowbox{position:fixed;z-index:65;width:96px;height:88px;transform:translate(-50%,-92%);cursor:pointer;filter:drop-shadow(0 6px 10px rgba(29,23,38,.18))}
 .cowbox svg{width:100%;height:100%}
 .cowbox.shut{animation:boxShut .35s cubic-bezier(.3,1.6,.5,1)}
 @keyframes boxShut{0%{transform:translate(-50%,-92%) scale(1.08,.9)}100%{transform:translate(-50%,-92%)}}
@@ -397,14 +467,14 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
 .cowbox.scan .xr{opacity:1}
 .cowbox .xr canvas{width:100%;height:100%;display:block}
 .cowtip{position:fixed;z-index:81;padding:.35rem .7rem;border-radius:999px;background:var(--ink);color:var(--milk);font-size:.8rem;pointer-events:none;transform:translate(-50%,-100%);white-space:nowrap}
-@media (max-width:699px){.cowdock{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));gap:6px}.cowtool{width:48px;height:44px;border-radius:14px}.cowtool svg{width:34px;height:30px}.cowbox{width:64px;height:58px}}
+@media (max-width:699px){.cowdock{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));gap:6px}.cowtool{width:48px;height:44px;border-radius:14px}.cowtool svg{width:34px;height:30px}}
 :root[data-theme="dark"] .cowdock,:root[data-theme="dark"] .cowbox,html.noanim .cowdock,html.noanim .cowbox{display:none!important}`;
   document.head.append(css);
   const dock = document.createElement("div"); dock.className = "cowdock";
-  const tBox = document.createElement("div"); tBox.className = "cowtool"; tBox.title = "Scatola di Schrödinger: trascinala sulla mucca per chiuderla dentro"; tBox.innerHTML = boxSvg(true);
-  const tScan = document.createElement("div"); tScan.className = "cowtool"; tScan.title = "Scanner a raggi X: trascinalo sulla scatola per vedere se la mucca è viva o morta"; tScan.innerHTML = scanSvg;
+  const tBox = document.createElement("div"); tBox.className = "cowtool"; tBox.title = "Scatola di Schrödinger: trascinala sulla mucca per chiuderla dentro"; 
+  const tScan = document.createElement("div"); tScan.className = "cowtool"; tScan.title = "Scanner a raggi X: trascinalo sulla scatola per vedere se la mucca è viva o morta"; 
   dock.append(tScan, tBox); document.body.append(dock);
-  const XR = '<div class="xr"><canvas width="168" height="152"></canvas></div>';
+  const XR = '<div class="xr"><canvas width="168" height="154"></canvas></div>';
   const boxEl = document.createElement("div"); boxEl.className = "cowbox"; boxEl.title = "Clic per aprire la scatola";
   boxEl.innerHTML = boxSvg(false) + XR;
   document.body.append(boxEl);
@@ -422,7 +492,7 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
   function drag(tool, kind) {
     tool.addEventListener("pointerdown", e => {
       e.preventDefault();
-      const f = document.createElement("div"); f.className = "cowfloat"; f.innerHTML = kind === "box" ? boxSvg(true) : scanSvg; document.body.append(f);
+      const f = document.createElement("div"); f.className = "cowfloat"; f.innerHTML = kind === "box" ? boxSvg(true) : scanSvg(); f.style.width = 96 * KG + "px"; f.style.height = 88 * KG + "px"; document.body.append(f);
       tool.style.opacity = ".35";
       const move = ev => {
         f.style.left = ev.clientX + "px"; f.style.top = ev.clientY + "px";
@@ -430,11 +500,11 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
           // lo scanner fa vedere dentro solo la parte di scatola che copre davvero
           const b = boxEl.getBoundingClientRect(), s = f.getBoundingClientRect();
           const L = Math.max(b.left, s.left), T = Math.max(b.top, s.top), R = Math.min(b.right, s.right), Bt = Math.min(b.bottom, s.bottom);
-          const over = R > L && Bt > T;
-          if (over && !boxEl.classList.contains("scan")) { BOX.measured = Math.random() < .5 ? "alive" : "dead"; saveBox(); xray(); labCoin(1, BOX.x, BOX.y - 90); }   // ogni passaggio: 50% e 50%
+          const over = R - L > 24 && Bt - T > 24;   // un angolo appena non basta
+          if (over && !boxEl.classList.contains("scan")) { BOX.measured = Math.random() < .5 ? "alive" : "dead"; saveBox(); xray(); }   // ogni passaggio: 50% e 50%
           boxEl.classList.toggle("scan", over);
           if (over) boxEl.querySelector(".xr").style.clipPath = `inset(${T - b.top}px ${b.right - R}px ${b.bottom - Bt}px ${L - b.left}px round 6px)`;
-          f.style.opacity = over ? ".45" : "";
+          f.style.visibility = over ? "hidden" : "";   // sulla mucca resta solo la radiografia
         }
       };
       move(e);
@@ -443,9 +513,9 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
         f.remove(); tool.style.opacity = ""; boxEl.classList.remove("scan");
         if (kind !== "box") return;
         const c = window.MILK_COW;
-        if (c && Math.hypot(ev.clientX - c.x, ev.clientY - (c.y - 20)) < 110 && !cow.jump) {
+        if (c && Math.hypot(ev.clientX - c.x, ev.clientY - (c.y - 20 * KG)) < 110 * KG && !cow.jump) {
           BOX.x = c.x; BOX.y = c.foot || c.y; BOX.state = "closing";
-          BOX.anim = { in: true, t0: performance.now(), x: c.x, y: (c.foot || c.y) - 24 };
+          BOX.anim = { in: true, t0: performance.now(), x: c.x, y: (c.foot || c.y) - 24 * KG };
           boxEl.innerHTML = boxSvg(true) + XR; paintTools();
         } else tip(ev.clientX, ev.clientY - 40, "Avvicina la scatola alla mucca");
       };
@@ -476,12 +546,12 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
   boxEl.addEventListener("click", () => {
     if (BOX.state !== "boxed") return;
     cow.dead = BOX.measured ? BOX.measured === "dead" : Math.random() < .5;
-    BOX.state = "out"; BOX.measured = null; saveBox(); labCoin(3, BOX.x, BOX.y - 80);
+    BOX.state = "out"; BOX.measured = null; saveBox();
     const rs = roofCache || roofs();
     const near = rs.reduce((best, r) => { const d = Math.abs((r.a + r.b) / 2 - BOX.x) + Math.abs(r.y() - BOX.y); return !best || d < best.d ? { r, d } : best; }, null);
     if (near) { cow.roof = near.r; cow.x = Math.max(near.r.a, Math.min(near.r.b, BOX.x)); }
     cow.jump = null; cow.until = performance.now() + 8000;
-    BOX.anim = { in: false, t0: performance.now(), x: BOX.x, y: BOX.y - 24 };
+    BOX.anim = { in: false, t0: performance.now(), x: BOX.x, y: BOX.y - 24 * KG };
     paintTools();
   });
   addEventListener("resize", () => { if (BOX.state === "boxed") { BOX.x = Math.min(BOX.x, innerWidth - 50); BOX.y = Math.min(BOX.y, innerHeight - 10); saveBox(); paintTools(); } });
@@ -490,73 +560,88 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
   // tiri l'elastico (trascini dall'icona) e lasci: parte un raggio gamma nella direzione opposta.
   // Se colpisce la mucca, la mucca si eccita (E₁ → E₂) e poco dopo torna allo stato fondamentale emettendo un fotone.
   const EXC = { t0: 0, dur: 2400 }, LAB = id => !!window.MX_CHEST && window.MX_CHEST.ab("lab", id), excDur = () => EXC.dur * (LAB("lungo") ? 2 : 1);
-  // muuoni del laboratorio: si guadagnano con gli esperimenti, al massimo 60 al giorno
-  function labCoin(n, x, y) {
-    const K = window.MX_CHEST; if (!K) return; const d = new Date().toDateString(); let o = {}; try { o = JSON.parse(localStorage.getItem("milkex.chest.lab")) || {}; } catch { }
-    if (o.d !== d) o = { d, n: 0 }; n = Math.min(n, 60 - o.n); if (n <= 0) return; o.n += n; try { localStorage.setItem("milkex.chest.lab", JSON.stringify(o)); } catch { }
-    n = K.earn("lab", LAB("borsa") ? Math.ceil(n * 1.5) : n); tip(x, y, `+${n} μ`);
+  /* I muuoni del laboratorio. Con Mimì non si guadagnano a ogni esperimento, ma una volta al giorno, colpendo al volo i suoi fotoni con il cannone: le
+     righe dello spettro del giorno, prese in ordine, valgono insieme SPETTRO muuoni. Con Mumù vale lo stesso: la costellazione del giorno, stella dopo stella */
+  const SPETTRO = 60, oggi = () => { const d = new Date().toDateString(); let o = {}; try { o = JSON.parse(localStorage.getItem("milkex.chest.lab")) || {}; } catch { } return o.d === d ? o : { d, n: 0 }; }, segna = o => { try { localStorage.setItem("milkex.chest.lab", JSON.stringify(o)); } catch { } };
+  const paga = n => window.MX_CHEST ? window.MX_CHEST.earn("lab", LAB("borsa") ? Math.ceil(n * 1.5) : n) : 0;
+  const spet = document.createElement("div"); spet.className = "labspet"; spet.hidden = true; document.body.append(spet); let nuova = 0;
+  /* ogni giorno un elemento diverso: le sue righe vere (in nanometri) danno i colori ai quattro salti, da E2 (la meno energetica) a E5.
+     Le righe vanno prese nell'ordine del giorno, cinque in tutto: lo stesso per tutti, diverso ogni giorno */
+  const ELEM = [["idrogeno", "H", 656, 486, 434, 410], ["neon", "Ne", 640, 614, 585, 540], ["mercurio", "Hg", 579, 546, 436, 405], ["litio", "Li", 671, 610, 497, 460], ["cadmio", "Cd", 644, 509, 480, 442], ["elio", "He", 668, 588, 502, 447], ["sodio", "Na", 616, 589, 569, 498], ["calcio", "Ca", 616, 559, 527, 423], ["stronzio", "Sr", 641, 548, 496, 461], ["bario", "Ba", 650, 554, 493, 455]];
+  const tinta = l => { const P = [[400, 138, 80, 255], [440, 92, 96, 255], [470, 46, 146, 255], [490, 32, 196, 226], [510, 46, 204, 120], [550, 134, 216, 58], [575, 236, 208, 40], [590, 255, 178, 36], [612, 255, 128, 40], [640, 255, 80, 58], [680, 226, 44, 52]]; let i = 0; while (i < P.length - 2 && P[i + 1][0] < l) i++; const a = P[i], b = P[i + 1], u = Math.max(0, Math.min(1, (l - a[0]) / (b[0] - a[0]))); return "#" + [1, 2, 3].map(k => Math.round(a[k] + (b[k] - a[k]) * u).toString(16).padStart(2, "0")).join(""); };
+  const nomeC = l => l > 625 ? "rossa" : l > 598 ? "arancione" : l > 566 ? "gialla" : l > 505 ? "verde" : l > 484 ? "azzurra" : l > 448 ? "blu" : "viola";
+  const spettroDi = (d = new Date()) => {
+    const n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5), e = ELEM[(n * 3) % ELEM.length]; let s = n * 2654435761 >>> 0; const caso = k => { s = Math.imul(s ^ s >>> 15, 2246822519) + 0x6D2B79F5 >>> 0; return ((s ^ s >>> 13) >>> 0) % k; };
+    let q; do { q = [2, 3, 4, 5]; q.push(q[caso(4)]); for (let i = 4; i > 0; i--) { const j = caso(i + 1); [q[i], q[j]] = [q[j], q[i]]; } } while (q.some((v, i) => v === q[i + 1])); return { nome: e[0], sim: e[1], nm: { 2: e[2], 3: e[3], 4: e[4], 5: e[5] }, q };   // mai due uguali di fila
+  };
+  let SP = spettroDi(); const coloraRighe = () => { SP = spettroDi(); for (const n of [2, 3, 4, 5]) { RIGA[n] = tinta(SP.nm[n]); NOMI[n] = nomeC(SP.nm[n]); } }; coloraRighe();
+  const prese = o => o.p ? SP.q.length : Math.min(o.q || 0, SP.q.length);
+  function dipingi() {
+    const o = oggi(), n = prese(o), fine = n >= SP.q.length, ora = SP.q[n], viste = new Set(SP.q.slice(0, n)), dom = new Date(); dom.setDate(dom.getDate() + 1);
+    spet.innerHTML = `<b>Spettro di oggi: ${SP.nome}</b><div class="sp" aria-hidden="true">${[2, 3, 4, 5].map(k => `<i class="${viste.has(k) ? "on" : ""}${nuova === k ? " new" : ""}" style="--c:${RIGA[k]};left:${((SP.nm[k] - 390) / 300 * 100).toFixed(1)}%"></i>`).join("")}</div><div class="sq" role="img" aria-label="${n} righe prese su ${SP.q.length}, in ordine: ${SP.q.map(k => "E" + k + " " + NOMI[k]).join(", ")}">${SP.q.map((k, i) => `<i class="${i < n ? "on" : i === n ? "ora" : ""}" style="--c:${RIGA[k]}">E<sub>${k}</sub></i>`).join("")}</div><span>${fine ? `Completo. Domani: ${spettroDi(dom).nome}` : `Ora la ${NOMI[ora]}, da E<sub>${ora}</sub>. Premio ${LAB("borsa") ? Math.ceil(SPETTRO * 1.5) : SPETTRO} μ`}</span>`; nuova = 0;
   }
+  let giorno = ""; const mostraSpet = () => { const L = light(), v = !off() && (!window.MX_PLAYGROUND || window.MX_PLAYGROUND()) && (!HOMEA || (L ? canOn() || RAYS.some(r => r.kind === "photon") : CI.a > 0)); if (v) { const k = new Date().toDateString() + LAB("borsa") + L; if (k !== giorno) { giorno = k; coloraRighe(); CO = cielo(); L ? dipingi() : dipingiCielo(); if (!L) spet.classList.remove("su"); } } if (spet.hidden === v) spet.hidden = !v; };
+  function prendi(r) {
+    const o = oggi(), c = RIGA[r.n], n = prese(o), ora = SP.q[n]; scoppio(r.x, r.y, c, 18);
+    if (!ora) { SFX("clic"); return tip(r.x, r.y - 24, `Riga ${NOMI[r.n]} · ${SP.nm[r.n]} nm`); }
+    if (r.n !== ora) { SFX("sbagliato"); return tip(r.x, r.y - 24, `Questa è E${r.n}: ora serve E${ora}`); }   // fuori ordine non conta, ma non si perde niente
+    o.q = n + 1; nuova = r.n; const premio = o.q >= SP.q.length; if (premio) o.p = 1; segna(o); SFX("giusto"); dipingi();
+    if (premio) { const m = paga(SPETTRO); tip(W / 2, H * .4, `Spettro completo${m ? `: +${m} μ` : ""}`); for (const k of [2, 3, 4, 5]) scoppio(W / 2 + (k - 3.5) * 46, H * .42, RIGA[k], 16); } else tip(r.x, r.y - 24, `Riga ${NOMI[r.n]} · ${SP.nm[r.n]} nm`);
+  }
+  window.MX_SPETTRO_TEST = { spettroDi, prendi, ELEM, tinta, nomeC, RIGA };
+  // ---------- quadretti che schizzano via: lampo della bocca, scia del proiettile, colpo, fotone preso
+  const FX = [], scintilla = (x, y, vx, vy, c, d) => { if (FX.length < 160) FX.push({ x, y, vx, vy, c, d, t: performance.now() }); };
+  const scoppio = (x, y, c, n) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .4, v = .06 + Math.random() * .16; scintilla(x, y, Math.cos(a) * v, Math.sin(a) * v, i % 3 ? c : "#fff6cf", 380 + Math.random() * 260); } };
+  const emetti = (x, y, n, t) => { const a = -Math.PI / 2 + (x > W / 2 ? -1 : 1) * (.35 + Math.random() * .8), v = .15 + .025 * n; RAYS.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t0: t, kind: "photon", n }); scoppio(x, y, RIGA[n], 10); SFX("mimi-tunnel", .5); };
   const rayCol = i => { const v = window.MX_CHEST && window.MX_CHEST.val("lab", "raggio"); return v ? v.c === "arco" ? window.MX_CHEST.ARCO[i % 6] : v.c : ""; };
-  let SLING = null; const RAYS = [], FLASH = { t0: 0 };
-  // cannone all'uranio: il nucleo che decade emette i raggi gamma
-  const rockPath = "M18 78L10 58l8-22 20-12 26 2 20 14 6 24-10 18-22 8-30-4z";
-  // cannone all'uranio: la canna segue il puntatore, un clic (o un tocco) spara un raggio gamma dalla bocca
-  const slingSvg = `<svg viewBox="0 0 100 100"><path d="M24 84l8-18h36l8 18z" fill="#3a3346" stroke="#1d1726" stroke-width="4" stroke-linejoin="round"/>
-<g transform="rotate(35 50 64)"><rect x="40" y="14" width="20" height="50" rx="6" fill="#5d6b4e" stroke="#1d1726" stroke-width="4"/><rect x="45" y="30" width="10" height="18" rx="3" fill="#b8ff4a"/></g>
-<circle cx="50" cy="64" r="10" fill="#2a2236" stroke="#1d1726" stroke-width="4"/><circle cx="50" cy="64" r="4" fill="#d9ff7a"/></svg>`;
-  const BIG_SLING_SVG = `<svg viewBox="0 0 120 120" class="sbk urock ucan"><defs>
-<linearGradient id="urg" x1="0" x2="1"><stop offset="0" stop-color="#3a4232"/><stop offset=".45" stop-color="#7a8a62"/><stop offset="1" stop-color="#2a3024"/></linearGradient>
-<radialGradient id="urh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#c8ff5a" stop-opacity=".5"/><stop offset="1" stop-color="#c8ff5a" stop-opacity="0"/></radialGradient></defs>
-<circle class="uhalo" cx="60" cy="78" r="44" fill="url(#urh)"/>
-<ellipse cx="60" cy="114" rx="38" ry="4.5" fill="#1d1726" opacity=".16"/>
-<g class="ubar"><g class="urec">
-<rect x="49" y="26" width="22" height="56" rx="7" fill="url(#urg)" stroke="#1d1726" stroke-width="2.4"/>
-<rect x="45" y="20" width="30" height="10" rx="4" fill="#4a5440" stroke="#1d1726" stroke-width="2.4"/>
-<rect x="54" y="40" width="12" height="24" rx="4" fill="#1d1726"/><rect class="uvein" x="56" y="42" width="8" height="20" rx="3" fill="#b8ff4a" stroke="none"/>
-<path d="M60 47l-3 5h6zM56.5 56l3-1 .5 3zM63.5 56l-3-1-.5 3z" fill="#1d1726" opacity=".7"/></g></g>
-<path d="M28 108l10-26h44l10 26z" fill="#3a3346" stroke="#1d1726" stroke-width="2.4" stroke-linejoin="round"/>
-<circle cx="40" cy="106" r="8" fill="#2a2236" stroke="#1d1726" stroke-width="2.4"/><circle cx="80" cy="106" r="8" fill="#2a2236" stroke="#1d1726" stroke-width="2.4"/>
-<circle cx="60" cy="78" r="12" fill="#2a2236" stroke="#1d1726" stroke-width="2.4"/><circle class="unuc" cx="60" cy="78" r="5" fill="#e8ff9a"/>
-<text x="6" y="116" font-family="Latin Modern,Georgia,serif" font-size="13" fill="#1d1726"><tspan font-size="8" dy="-5">238</tspan><tspan dy="5">U</tspan></text>
-</svg>`;
-  const tSling = document.createElement("div"); tSling.className = "cowtool"; tSling.innerHTML = slingSvg;
-  tSling.title = "Cannone all'uranio: clic per prenderlo, poi orienta la canna (col dito: tieni premuto e trascina) e lascia per sparare; vicino alla mucca la mira si aggancia da sola";
+  let SLING = null; const RAYS = [];
+  // cannone all'uranio: la canna segue il puntatore, un clic (o un tocco) spara un proiettile dalla bocca
+  const tSling = document.createElement("div"); tSling.className = "cowtool";
+  tSling.title = "Cannone all'uranio: clic per prenderlo, poi orienta la canna (col dito: tieni premuto e trascina) e lascia per sparare; vicino alla mucca o a un fotone la mira si aggancia da sola";
   dock.prepend(tSling);
   const big = document.createElement("div"); big.className = "slingbig"; big.hidden = true;
-  big.innerHTML = BIG_SLING_SVG;
+  const bigC = document.createElement("canvas"); bigC.width = 96; bigC.height = 74; big.append(bigC);
+  const vesti = () => { tBox.innerHTML = icona("box", (M, A) => scatola(M, A, true), .92, 0, 14); tScan.innerHTML = icona("scan", (M, A) => scanner(M, A), .92, 0, 14); tSling.innerHTML = icona("can", (M, A) => { canna(A.RZ(M, .62), A, 0, 0); affusto(M, A, 0); }, .78, -5, 5); boxEl.querySelector("svg").outerHTML = boxSvg(false); };
+  let misura = ""; const rivesti = () => { const k = ICO().join(); if (F3() && k !== misura) { misura = k; vesti(); } }; pronti.then(rivesti); addEventListener("resize", rivesti);
   document.body.append(big);
   const css2 = document.createElement("style");
-  css2.textContent = `.slingbig{position:fixed;left:50%;bottom:18px;width:120px;height:120px;margin-left:-60px;z-index:72;pointer-events:none}
-.slingbig[hidden]{display:none}.slingbig svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 8px 14px rgba(29,23,38,.25))}
-.ucan .ubar{transform-box:view-box;transform-origin:60px 78px}
-.ucan .urec{transform-box:view-box}.slingbig.fire .urec{animation:uRec .22s ease-out}
-@keyframes uRec{30%{transform:translateY(7px)}}
-.urock .uhalo{animation:uGlow 2.6s ease-in-out infinite}.urock .uvein{animation:uVein 2.6s ease-in-out infinite}.urock .unuc{animation:uNuc 1.3s ease-in-out infinite}
-@keyframes uGlow{50%{opacity:.45}}@keyframes uVein{50%{fill:#7fd12a}}@keyframes uNuc{50%{r:3.5;fill:#b8ff4a}}
+  css2.textContent = `.slingbig{position:fixed;left:50%;bottom:18px;width:192px;height:148px;margin-left:-96px;z-index:72;pointer-events:none}
+.slingbig[hidden]{display:none}.slingbig canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+@media (max-width:699px){.slingbig{left:4px;margin-left:0;bottom:calc(98px + env(safe-area-inset-bottom,0px))}}
+/* laboratorio: cannone al centro sotto al palco, più grande sugli schermi grandi, di lato sul telefono in orizzontale */
+@media (max-width:699px){body:has(.screen.lab) .slingbig{left:50%;margin-left:-96px}}
+@media (min-width:1000px) and (min-height:800px){body:has(.screen.lab) .slingbig{width:288px;height:222px;margin-left:-144px}}
+@media (max-height:499px){body:has(.screen.lab) .slingbig{width:144px;height:111px;left:20%;margin-left:-72px;bottom:12px}}
+/* home: il cannone sta nel pascolo, sopra alla striscia dei comandi */
+body:has(.app) .slingbig{bottom:var(--foot,56px)}
+@media (max-width:699px){body:has(.app) .slingbig{width:144px;height:111px;left:50%;margin-left:-72px;bottom:calc(54px + env(safe-area-inset-bottom,0px))}}
 html.ucanon,html.ucanon body{cursor:crosshair}
-.cowtool.on{background:var(--ink)!important}.cowtool.on svg path{stroke:#f6f1e8}
+.cowtool.on{background:var(--ink)!important}
 :root[data-theme="dark"] .slingbig,html.noanim .slingbig{display:none!important}`;
   document.head.append(css2);
   const canOn = () => !big.hidden && light() && !off();
   tSling.addEventListener("click", () => { big.hidden = !big.hidden; tSling.classList.toggle("on", !big.hidden); document.documentElement.classList.toggle("ucanon", !big.hidden); });
-  const AIM = { a: -Math.PI / 2 };
-  const pivot = () => { const b = big.getBoundingClientRect(), k = b.width / 120; return { x: b.left + 60 * k, y: b.top + 78 * k, k }; };
+  const AIM = { a: -Math.PI / 2, x: 0, y: 0 };
+  const pivot = () => { const b = big.getBoundingClientRect(), k = b.width / 96; return { x: b.left + CX * k, y: b.top + CY * k, k }; };
   const aim = (x, y) => {
-    const p = pivot(); let a = Math.atan2(y - p.y, x - p.x);
-    if (a > 0) a = a > Math.PI / 2 ? -Math.PI + .12 : -.12;           // solo verso l'alto
-    AIM.a = Math.max(-Math.PI + .12, Math.min(-.12, a));
-    big.querySelector(".ubar").style.transform = `rotate(${(AIM.a + Math.PI / 2) * 180 / Math.PI}deg)`;
+    const p = pivot(); let a = Math.atan2(y - p.y, x - p.x); AIM.x = x; AIM.y = y;
+    if (a > Math.PI / 2) a -= 2 * Math.PI;           // verso l'alto, o appena sotto l'orizzontale
+    AIM.a = Math.max(-Math.PI - .45, Math.min(.45, a));
   };
   addEventListener("pointermove", e => { if (canOn()) aim(e.clientX, e.clientY); }, { passive: true });
   // mira assistita: se la canna punta entro ~20° dalla mucca, il colpo va dritto su di lei (e il mirino diventa verde)
-  const muzzle = () => { const p = pivot(), L = 58 * p.k; return { x: p.x + Math.cos(AIM.a) * L, y: p.y + Math.sin(AIM.a) * L, k: p.k }; };
+  const muzzle = () => { const p = pivot(), L = 34 * p.k; return { x: p.x + Math.cos(AIM.a) * L, y: p.y + Math.sin(AIM.a) * L, k: p.k }; };
+  // i bersagli sono Mimì e i suoi fotoni: con più di uno a tiro vince quello indicato meglio dal puntatore
+  const vivi = b => b === "mimi" ? BOX.state !== "boxed" && window.MILK_COW : b && !b.preso && RAYS.includes(b), dove = b => b === "mimi" ? { x: window.MILK_COW.x, y: window.MILK_COW.y - 22 * KG } : b;
   const lock = () => {
-    const c = window.MILK_COW; if (!c || BOX.state === "boxed") return null;
-    const m = muzzle(), ty = c.y - 22, a = Math.atan2(ty - m.y, c.x - m.x);
-    let d = a - AIM.a; d = Math.atan2(Math.sin(d), Math.cos(d));
-    return Math.abs(d) < .35 ? { a, x: c.x, y: ty } : null;
+    const m = muzzle(); let best = null, bs = 1e9;
+    for (const b of ["mimi", ...RAYS]) {
+      if (b !== "mimi" && b.kind !== "photon" || !vivi(b)) continue; const { x, y } = dove(b), a = Math.atan2(y - m.y, x - m.x); let d = a - AIM.a; d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+      const s = d + Math.hypot(x - AIM.x, y - AIM.y) / 2000; if (d < (b === "mimi" ? .35 : .28) && s < bs) { bs = s; best = { a, x, y, b }; }
+    }
+    return best;
   };
-  let lastShot = 0, hold = null;
+  let lastShot = 0, hold = null, sparo = 0;
   // tieni premuto e trascina per orientare la canna (con la linea di mira), lascia per sparare; col mouse basta un clic
   // con il cannone in mano si può mirare ovunque: i clic sulla pagina (nomi dei progetti, pulsanti, link…) non aprono
   // niente. Restano attivi solo gli attrezzi della mucca (per posare il cannone); anche Esc lo posa.
@@ -580,87 +665,153 @@ html.ucanon,html.ucanon body{cursor:crosshair}
     const now = performance.now(); if (now - lastShot < 260) return; lastShot = now;
     aim(e.clientX, e.clientY);
     const lk = lock(), a = lk ? lk.a : AIM.a, m = muzzle(), vx = Math.cos(a), vy = Math.sin(a);
-    RAYS.push({ x: m.x, y: m.y, vx, vy, sp: 1.15, t0: now, kind: "gamma", homing: !!lk }); SFX("lab-cannone");
-    if (LAB("raffica")) for (const d of [.16]) RAYS.push({ x: m.x, y: m.y, vx: Math.cos(a + d), vy: Math.sin(a + d), sp: 1.15, t0: now, kind: "gamma", homing: false });
-    FLASH.t0 = now; FLASH.x = m.x; FLASH.y = m.y;
-    big.classList.remove("fire"); void big.offsetWidth; big.classList.add("fire");
+    RAYS.push({ x: m.x, y: m.y, vx, vy, sp: 1.15, t0: now, kind: "colpo", tg: lk && lk.b }); SFX("lab-cannone");
+    if (LAB("raffica")) for (const d of [.16]) RAYS.push({ x: m.x, y: m.y, vx: Math.cos(a + d), vy: Math.sin(a + d), sp: 1.15, t0: now, kind: "colpo", tg: null });
+    sparo = now; for (let i = 0; i < 12; i++) { const b = a + (Math.random() - .5) * 1.5, v = .08 + Math.random() * .3; scintilla(m.x, m.y, Math.cos(b) * v, Math.sin(b) * v, i & 1 ? "#f2914f" : rayCol(i) || VERDE, 200 + Math.random() * 180); }
   }, true);
-  function aimGuide(t) {                                   // linea tratteggiata dalla bocca della canna + mirino sulla mucca
-    if (!canOn()) return;
-    const m = muzzle(), lk = lock(), a = lk ? lk.a : AIM.a, len = lk ? Math.hypot(lk.x - m.x, lk.y - m.y) - 20 : 260 * m.k;
-    ctx.save(); ctx.lineCap = "round";
-    ctx.strokeStyle = lk ? "rgba(46,170,104,.85)" : "rgba(29,23,38,.32)"; ctx.lineWidth = lk ? 2.4 : 2;
-    ctx.setLineDash([2, 9]); ctx.lineDashOffset = -t * .03;
-    ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x + Math.cos(a) * len, m.y + Math.sin(a) * len); ctx.stroke();
-    if (lk) {
-      ctx.setLineDash([]); const r = 30 + Math.sin(t * .008) * 2;
-      ctx.beginPath(); ctx.arc(lk.x, lk.y, r, 0, 6.283); ctx.stroke();
-      for (let q = 0; q < 4; q++) { const b = q * 1.5708; ctx.beginPath(); ctx.moveTo(lk.x + Math.cos(b) * (r - 6), lk.y + Math.sin(b) * (r - 6)); ctx.lineTo(lk.x + Math.cos(b) * (r + 6), lk.y + Math.sin(b) * (r + 6)); ctx.stroke(); }
-    }
-    ctx.restore();
+  // la mira: quadretti che corrono dalla bocca della canna, e quattro angoli intorno alla mucca o al fotone agganciato
+  // nella home il cannone si mette di fianco a Mimì, mai davanti: dalla parte dove c'è più posto
+  let postoX = -1;
+  function posto() {
+    if (!HOMEA) return; const z = spot(), m = document.querySelector("main"), L = m ? m.getBoundingClientRect().left : 0, w = big.offsetWidth; let x = (L + W) / 2;
+    if (z && !HX.bar) { const d = 46 * z.k + w * .3 + 10; if (Math.abs(x - z.x) < d) x = z.x + (W - z.x >= z.x - L ? d : -d); } x = Math.round(Math.max(L + w * .34, Math.min(W - w * .34, x)));
+    if (Math.abs(x - postoX) > 2) { postoX = x; big.style.left = x + "px"; }
+    spet.classList.toggle("su", W > 699 && x + w * .34 > W - 236);   // lo spettro lascia il posto al cannone
   }
-  function wave(x, y, vx, vy, len, amp, k, ph, col, w, a) {
-    ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.beginPath();
-    for (let s = 0; s <= len; s += 2) {
-      const o = Math.sin(s * k + ph) * amp * Math.min(1, s / 12, (len - s) / 12 + .2);
-      const px = x - vx * s - vy * o, py = y - vy * s + vx * o;
-      s ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
-    }
-    ctx.stroke(); ctx.restore();
+  function aimGuide(t) {
+    if (!canOn()) return; posto();
+    const m = muzzle(), lk = lock(), a = lk ? lk.a : AIM.a, len = lk ? Math.hypot(lk.x - m.x, lk.y - m.y) - 44 : 300, Q = (x, y, w, h) => ctx.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, w, h);
+    ctx.fillStyle = lk ? "#2f9e62" : "rgba(29,23,38,.4)"; for (let s = 10 + t * .04 % 16; s < len; s += 16) Q(m.x + Math.cos(a) * s - 2, m.y + Math.sin(a) * s - 2, 4, 4);
+    if (lk) { const r = Math.round(36 * (lk.b === "mimi" ? KG : ST && ST.k > 2 ? 1.5 : 1)) + (Math.floor(t / 180) & 1) * 2; for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { Q(lk.x + i * r - (i > 0 ? 10 : 2), lk.y + j * r - 2, 12, 4); Q(lk.x + i * r - 2, lk.y + j * r - (j > 0 ? 10 : 2), 4, 12); } }
   }
+  let visto = "";
+  function dipingiCannone(t) {   // si ridisegna solo quando cambia qualcosa
+    if (!canOn() || !F3()) return; const d = t - sparo, r = d < 50 ? 5 : d < 100 ? 4 : d < 160 ? 2 : d < 220 ? 1 : 0, l = d < 160 ? 1 : Math.floor(t / 700) & 1, a = Math.round(AIM.a * 24) / 24, k = [a, r, l].join(); if (k === visto) return; visto = k;
+    const f = cannone(a, r, l), x = bigC.getContext("2d"); x.clearRect(0, 0, 96, 74); x.drawImage(f.c, CX - f.ax, CY - f.ay);
+  }
+  function scintille(t, dt) { for (let i = FX.length - 1; i >= 0; i--) { const p = FX[i], u = (t - p.t) / p.d; if (u >= 1) { FX.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; const z = u < .4 ? 6 : u < .75 ? 4 : 2; ctx.fillStyle = p.c; ctx.fillRect(Math.round((p.x - z / 2) / 2) * 2, Math.round((p.y - z / 2) / 2) * 2, z, z); } }
   let lastG = 0;
   function drawGadgets(t) {
-    const dt = Math.min(80, t - (lastG || t)); lastG = t;
-    if (FLASH.t0 && t - FLASH.t0 < 500) {                   // decadimento: lampo e frammenti dal nucleo
-      const u = (t - FLASH.t0) / 500, x = FLASH.x, y = FLASH.y;
-      ctx.save(); ctx.globalAlpha = 1 - u; ctx.fillStyle = "#d9ff7a";
-      ctx.beginPath(); ctx.arc(x, y, 6 + u * 26, 0, 6.283); ctx.fill();
-      for (let q = 0; q < 6; q++) { const a = q * 1.047 + .3; ctx.beginPath(); ctx.arc(x + Math.cos(a) * u * 46, y + Math.sin(a) * u * 46, 2.2, 0, 6.283); ctx.fill(); }
-      ctx.restore();
-    }
-    const c = window.MILK_COW;
-    aimGuide(t);
+    const dt = Math.min(80, t - (lastG || t)); lastG = t; const c = window.MILK_COW; aimGuide(t); dipingiCannone(t); scintille(t, dt);
     for (let i = RAYS.length - 1; i >= 0; i--) {
-      const r = RAYS[i];
-      if (r.homing && c) {                                // il raggio agganciato segue la mucca se si sposta
-        const a0 = Math.atan2(r.vy, r.vx); let d = Math.atan2(c.y - 22 - r.y, c.x - r.x) - a0; d = Math.atan2(Math.sin(d), Math.cos(d));
-        const a1 = a0 + Math.max(-.004 * dt, Math.min(.004 * dt, d)); r.vx = Math.cos(a1); r.vy = Math.sin(a1);
+      const r = RAYS[i], age = t - r.t0;
+      if (r.preso) { RAYS.splice(i, 1); continue; }
+      if (r.kind === "photon") {                           // rimbalza sui bordi per qualche secondo, poi se ne va
+        r.x += r.vx * dt; r.y += r.vy * dt; if (age < 7500) { if (r.x < 24) r.vx = Math.abs(r.vx); if (r.x > W - 24) r.vx = -Math.abs(r.vx); if (r.y < 84) r.vy = Math.abs(r.vy); if (r.y > H - 40) r.vy = -Math.abs(r.vy); }
+        const a = Math.round(Math.atan2(r.vy, r.vx) * 24 / Math.PI) * Math.PI / 24; posa(fotone(a, Math.floor(age / 55) & 7, RIGA[r.n]), r.x, r.y);
+        if (r.x < -90 || r.y < -90 || r.x > W + 90 || r.y > H + 90 || age > 16000) RAYS.splice(i, 1); continue;
       }
-      const st = Math.min(r.sp * dt, r.homing && c ? Math.hypot(c.x - r.x, c.y - 22 - r.y) : 1e9); r.x += r.vx * st; r.y += r.vy * st;   // da vicino il raggio non scavalca la mucca
-      const age = t - r.t0;
-      const gamma = r.kind === "gamma", rc = gamma ? rayCol(age / 90 | 0) : "";
-      // raggio gamma: onda fitta verde-viola; fotone emesso: onda più larga, arancione, con ħω
-      wave(r.x, r.y, r.vx, r.vy, gamma ? 64 : 48, gamma ? 4 : 6, gamma ? .9 : .45, -age * .05, rc ? rc + "55" : gamma ? "rgba(63,209,138,.35)" : "rgba(240,136,74,.3)", 7, 1);
-      wave(r.x, r.y, r.vx, r.vy, gamma ? 64 : 48, gamma ? 4 : 6, gamma ? .9 : .45, -age * .05, rc || (gamma ? "#3fd18a" : "#f0884a"), 2, 1);
-      if (!gamma) { ctx.save(); ctx.globalAlpha = Math.max(0, 1 - age / 1800); ctx.fillStyle = "#c75a1e"; ctx.font = "italic 13px 'Latin Modern',serif"; ctx.fillText("ħω", r.x + 8, r.y - 8); ctx.restore(); }
-      if (gamma && c && BOX.state !== "boxed" && !EXC.t0 && !cow.jump && Math.hypot(r.x - c.x, r.y - (c.y - 22)) < 36) {
-        cow.kick = true; RAYS.splice(i, 1); labCoin(3, c.x, c.y - 60); continue;          // colpita: salto eccitato
+      const g = vivi(r.tg) ? dove(r.tg) : null;
+      if (g) {                                            // il colpo agganciato segue il bersaglio se si sposta; i fotoni corrono, quindi vira più stretto
+        const a0 = Math.atan2(r.vy, r.vx), giro = (r.tg === "mimi" ? .004 : .014) * dt; let d = Math.atan2(g.y - r.y, g.x - r.x) - a0; d = Math.atan2(Math.sin(d), Math.cos(d));
+        const a1 = a0 + Math.max(-giro, Math.min(giro, d)); r.vx = Math.cos(a1); r.vy = Math.sin(a1);
+      }
+      const st = Math.min(r.sp * dt, g ? Math.hypot(g.x - r.x, g.y - r.y) : 1e9), col = rayCol(age / 90 | 0) || VERDE, x0 = r.x, y0 = r.y; r.x += r.vx * st; r.y += r.vy * st;   // da vicino il colpo non scavalca il bersaglio
+      // un fotone si prende colpendolo: conta tutto il tratto percorso, così non lo si attraversa. Un colpo diretto a Mimì prosegue
+      const f = RAYS.find(q => { if (q.kind !== "photon" || q.preso) return false; const u = Math.max(0, Math.min(st, (q.x - x0) * r.vx + (q.y - y0) * r.vy)); return Math.hypot(q.x - x0 - r.vx * u, q.y - y0 - r.vy * u) < (ST && ST.k > 2 ? 46 : 32); });
+      if (f) { f.preso = true; prendi(f); if (r.tg !== "mimi") { RAYS.splice(i, 1); continue; } }
+      scintilla(r.x - r.vx * 22 + (Math.random() - .5) * 8, r.y - r.vy * 22 + (Math.random() - .5) * 8, -r.vx * .04, -r.vy * .04, Math.random() < .3 ? "#f6ffe0" : col, 260);
+      posa(proiettile(Math.round(Math.atan2(r.vy, r.vx) * 24 / Math.PI) * Math.PI / 24, Math.floor(age / 45) % 6, col), r.x, r.y);
+      if (c && !(r.tg && r.tg !== "mimi") && BOX.state !== "boxed" && !BOX.anim && Math.hypot(r.x - c.x, r.y - (c.y - 22 * KG)) < 36 * KG) {
+        if (alzabile()) cow.kick = true; scoppio(r.x, r.y, col, 14); SFX("lab-rimbalzo"); RAYS.splice(i, 1); continue;
       }
       if (r.x < -80 || r.y < -80 || r.x > W + 80 || r.y > H + 80 || age > 6000) RAYS.splice(i, 1);
     }
-    // fine dell'eccitazione: ritorno allo stato fondamentale con l'emissione di un fotone
-    if (EXC.t0 && t - EXC.t0 >= excDur()) {
-      EXC.t0 = 0;
-      if (c) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.2; RAYS.push({ x: c.x, y: c.y - 26, vx: Math.cos(a), vy: Math.sin(a), sp: .4, t0: t, kind: "photon" }); }
+  }
+
+  // ================== tema scuro: la costellazione di oggi ==================
+  /* Dodici costellazioni vere: [nome, stelle [nome, ascensione retta in ore, declinazione in gradi] nell'ordine in cui vanno toccate, linee fra coppie di stelle].
+     Una al giorno, uguale per tutti; si lancia Mumù da una stella all'altra e la gravità del buco nero curva il volo. Premio come lo spettro di Mimì, una volta al giorno */
+  const COST = [
+    ["Cassiopea", [["Caph", .153, 59.15], ["Schedar", .675, 56.54], ["Gamma Cassiopeiae", .945, 60.72], ["Ruchbah", 1.43, 60.24], ["Segin", 1.907, 63.67]], [[0, 1], [1, 2], [2, 3], [3, 4]]],
+    ["Orione", [["Betelgeuse", 5.919, 7.41], ["Bellatrix", 5.419, 6.35], ["Mintaka", 5.533, -.3], ["Alnilam", 5.604, -1.2], ["Alnitak", 5.679, -1.94], ["Saiph", 5.796, -9.67], ["Rigel", 5.242, -8.2]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 2], [0, 4]]],
+    ["Grande Carro", [["Alkaid", 13.792, 49.31], ["Mizar", 13.399, 54.93], ["Alioth", 12.9, 55.96], ["Megrez", 12.257, 57.03], ["Phecda", 11.897, 53.69], ["Merak", 11.031, 56.38], ["Dubhe", 11.062, 61.75]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]]],
+    ["Cigno", [["Deneb", 20.69, 45.28], ["Sadr", 20.37, 40.26], ["Albireo", 19.512, 27.96], ["Aljanah", 20.77, 33.97], ["Fawaris", 19.75, 45.13]], [[0, 1], [1, 2], [3, 1], [1, 4]]],
+    ["Lira", [["Vega", 18.616, 38.78], ["Zeta Lyrae", 18.746, 37.61], ["Delta Lyrae", 18.908, 36.9], ["Sulafat", 18.982, 32.69], ["Sheliak", 18.835, 33.36]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 1]]],
+    ["Leone", [["Regolo", 10.14, 11.97], ["Algieba", 10.333, 19.84], ["Adhafera", 10.278, 23.42], ["Rasalas", 9.879, 26.01], ["Zosma", 11.235, 20.52], ["Denebola", 11.818, 14.57], ["Chertan", 11.237, 15.43]], [[0, 1], [1, 2], [2, 3], [1, 4], [4, 5], [5, 6], [6, 0], [4, 6]]],
+    ["Scorpione", [["Acrab", 16.091, -19.81], ["Dschubba", 16.006, -22.62], ["Antares", 16.49, -26.43], ["Larawag", 16.836, -34.29], ["Sargas", 17.622, -43], ["Shaula", 17.56, -37.1]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]]],
+    ["Pegaso", [["Enif", 21.736, 9.88], ["Markab", 23.079, 15.21], ["Scheat", 23.063, 28.08], ["Alpheratz", 24.14, 29.09], ["Algenib", 24.22, 15.18]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 1]]],
+    ["Gemelli", [["Tejat", 6.383, 22.51], ["Mebsuta", 6.732, 25.13], ["Castore", 7.577, 31.89], ["Polluce", 7.755, 28.03], ["Wasat", 7.335, 21.98], ["Alhena", 6.629, 16.4]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]]],
+    ["Boote", [["Arturo", 14.261, 19.18], ["Izar", 14.75, 27.07], ["Delta Bootis", 15.258, 33.31], ["Nekkar", 15.032, 40.39], ["Seginus", 14.535, 38.31], ["Rho Bootis", 14.531, 30.37]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]]],
+    ["Corona Boreale", [["Theta Coronae", 15.549, 31.36], ["Nusakan", 15.464, 29.11], ["Alphecca", 15.578, 26.71], ["Gamma Coronae", 15.712, 26.3], ["Delta Coronae", 15.827, 26.07], ["Epsilon Coronae", 15.96, 26.88]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]]],
+    ["Croce del Sud", [["Gacrux", 12.519, -57.11], ["Acrux", 12.443, -63.1], ["Mimosa", 12.795, -59.69], ["Imai", 12.252, -58.75]], [[0, 1], [2, 3]]]];
+  const cielo = (d = new Date()) => {
+    const n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5), [nome, st, li] = COST[n * 5 % 12], N = st.length, gira = Math.floor(n / 12) & 1, dm = st.reduce((a, s) => a + s[2], 0) / N * Math.PI / 180;   // ogni dodici giorni si torna alla stessa, ma al contrario
+    const s = st.map(([m, ra, de]) => ({ n: m, u: -ra * 15 * Math.cos(dm), v: -de }));   // come si vede guardando in su: l'ascensione retta cresce verso sinistra
+    return { nome, n, s: gira ? s.reverse() : s, l: gira ? li.map(([a, b]) => [N - 1 - a, N - 1 - b]) : li };
+  };
+  let CO = cielo(); const toccate = o => o.cp ? CO.s.length : Math.min(o.c || 0, CO.s.length), CI = { k: "", s: [], a: 0, fino: 0, festa: 0 };
+  // i buchi neri che attirano Mumù: quello del laboratorio, oppure i due della schermata dei progetti, se si vedono. r: raggio dell'ombra
+  const buchi = () => {
+    if (!HOMEA) return (window.MILK_MASSES || []).map(m => ({ x: m.x, y: m.y, r: m.r * 1.25 }));
+    const o = [], q = HX.hole && HX.hole(), c = document.querySelector("canvas.mxscene"); if (q) o.push(q); if (c && !c.hidden && c.offsetWidth) { const r = c.getBoundingClientRect(); o.push({ x: r.left + r.width / 2, y: r.top + r.height / 2, r: Math.min(r.width * .2, r.height * .36) }); }
+    return o.filter(m => m.y > 0 && m.y < H);
+  };
+  // dove stanno le stelle: nello spazio libero, mai sul buco nero, che le sposta in fuori come fa con la luce delle stelle vere
+  function disponi() {
+    const B = buchi(), m = B[0], tel = W < 700, k = [W, H, CO.n, HOMEA ? 1 : m && [m.x, m.y, m.r].map(Math.round)].join(); if (k === CI.k && CI.s.length) return; CI.k = k; let R;
+    if (HOMEA) { const e = document.querySelector("main"), L = e ? e.getBoundingClientRect().left : 0, a = tel ? 24 : 60, y0 = tel ? 190 : 250; R = [[L + a, y0, W - L - a * 2, H - y0 - (tel ? 270 : 250)]]; }
+    else if (tel && H > 499) R = [[34, 112, W - 68, (m ? m.y - m.r * 1.7 : H * .5) - 112]];
+    else { const x1 = m ? m.x - m.r * 1.9 : W * .4, x2 = m ? m.x + m.r * 1.9 : W * .6, y0 = 104, h = H - y0 - (H < 500 ? 24 : 190); R = CO.n & 1 ? [[40, y0, x1 - 40, h]] : [[x2, y0, W - 40 - x2, h]]; }
+    let best = null; for (const [x, y, w, h] of R) for (const g of [0, 1]) {   // se di traverso entra molto più grande, la costellazione si gira, come fa durante la notte
+      const P = CO.s.map(s => g ? [-s.v, s.u] : [s.u, s.v]), xs = P.map(p => p[0]), ys = P.map(p => p[1]), a = Math.min(...xs), b = Math.min(...ys), dw = Math.max(...xs) - a, dh = Math.max(...ys) - b, q = Math.min(Math.max(60, w) / dw, Math.max(60, h) / dh, (tel ? 340 : 460) / Math.hypot(dw, dh)), v = q * (g ? .7 : 1); if (best && v <= best.v) continue;
+      best = { v, s: P.map((p, i) => ({ n: CO.s[i].n, x: x + w / 2 + (p[0] - a - dw / 2) * q, y: y + h / 2 + (p[1] - b - dh / 2) * q })) };
     }
+    CI.s = best.s; if (!HOMEA) for (const s of CI.s) for (const o of B) { const dx = s.x - o.x, dy = s.y - o.y, d = Math.hypot(dx, dy) || 1, l = o.r * 1.6; if (d < l) { s.x = o.x + dx / d * l; s.y = o.y + dy / d * l; } }
+  }
+  function dipingiCielo() {
+    const o = oggi(), n = toccate(o), N = CO.s.length, fine = n >= N, dom = new Date(); dom.setDate(dom.getDate() + 1);
+    spet.innerHTML = `<b>Costellazione di oggi: ${CO.nome}</b><div class="sq st" role="img" aria-label="${n} stelle toccate su ${N}">${CO.s.map((s, i) => `<i class="${i < n ? "on" : i === n ? "ora" : ""}" style="--c:${i < n ? "#ffc861" : "#8f7ad0"}">${i + 1}</i>`).join("")}</div><span>${fine ? `Completa. Domani: ${cielo(dom).nome}` : `Lancia Mumù verso ${CO.s[n].n}. Premio ${LAB("borsa") ? Math.ceil(SPETTRO * 1.5) : SPETTRO} μ`}</span>`;
+  }
+  function tocca(t) {   // la stella giusta è stata toccata in volo
+    const o = oggi(), n = toccate(o), s = CI.s[n]; if (!s) return; o.c = n + 1; const premio = o.c >= CO.s.length; if (premio) o.cp = 1; segna(o); scoppio(s.x, s.y, "#ffc861", 18); SFX("giusto"); dipingiCielo(); tip(s.x, s.y - 26, s.n);
+    if (premio) { const m = paga(SPETTRO); CI.festa = t; tip(W / 2, H * .4, `${CO.nome} completa${m ? `: +${m} μ` : ""}`); for (const q of CI.s) scoppio(q.x, q.y, "#c4a8ff", 12); }
+  }
+  function disegnaCielo(t, dt) {
+    const attivo = !HOMEA || AST.drag || AST.volo || t < CI.fino; if (HOMEA && (AST.drag || AST.volo)) CI.fino = t + 4500; CI.a = Math.max(0, Math.min(1, CI.a + (attivo ? dt : -dt) / 260)); if (!CI.a) return; disponi();
+    const n = toccate(oggi()), S = CI.s, Q = (x, y, w, h) => ctx.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, w, h), festa = t - CI.festa < 2400 && CI.festa; ctx.save();
+    if (HOMEA) { ctx.globalAlpha = CI.a * .74; ctx.fillStyle = "#0b0716"; ctx.fillRect(0, 0, W, H); }   // sopra all'elenco dei progetti cala la notte, finché dura il lancio
+    for (const [a, b] of CO.l) { const p = S[a], q = S[b], su = a < n && b < n, L = Math.hypot(q.x - p.x, q.y - p.y), g = su ? 6 : 12; ctx.globalAlpha = CI.a * (su ? 1 : .4); ctx.fillStyle = su ? festa && Math.floor(t / 120) & 1 ? "#fff0cf" : "#ffc861" : "#8f7ad0"; for (let s = 16; s < L - 12; s += g) Q(p.x + (q.x - p.x) * s / L - 1, p.y + (q.y - p.y) * s / L - 1, 2, 2); }
+    S.forEach((s, i) => { const on = i < n, ora = i === n, l = on ? 6 : 4 + (Math.floor(t / 420 + i * .7) & 1) * (ora ? 4 : 2); ctx.globalAlpha = CI.a; ctx.fillStyle = on ? "#ffc861" : ora ? "#ffffff" : "#c4a8ff"; Q(s.x - 1 - l, s.y - 1, l * 2 + 4, 4); Q(s.x - 1, s.y - 1 - l, 4, l * 2 + 4); Q(s.x - 3, s.y - 3, 8, 8); if (on || ora) { ctx.fillStyle = "#fff6e2"; Q(s.x - 1, s.y - 1, 4, 4); }
+      if (ora) { const r = 20 + (Math.floor(t / 300) & 1) * 2; ctx.fillStyle = "#ffb866"; for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { Q(s.x + x * r - (x > 0 ? 6 : 0), s.y + y * r, 8, 2); Q(s.x + x * r, s.y + y * r - (y > 0 ? 6 : 0), 2, 8); } ctx.font = "600 13px Geist,system-ui,sans-serif"; ctx.textBaseline = "middle"; const lar = ctx.measureText(s.n).width, dx = s.x + 32 + lar > W - 8 ? -32 - lar : 32; ctx.lineWidth = 4; ctx.strokeStyle = "#0b0716"; ctx.strokeText(s.n, s.x + dx, s.y + 1); ctx.fillStyle = "#fff"; ctx.fillText(s.n, s.x + dx, s.y + 1); } });
+    ctx.restore();
+  }
+  /* il volo dopo un lancio: qui la gravità dei buchi neri è forte e i lanci curvano; vicino alla stella giusta Mumù viene aiutata un po'.
+     Il volo finisce dopo tre rimbalzi o sette secondi: da lì in poi galleggia piano, e le stelle non contano finché non la si rilancia */
+  function vola(t, dt) {
+    const n = toccate(oggi()); disponi(); const s = CI.s[n], B = buchi(); let r = dt;
+    while (r > 0) {
+      const h = Math.min(4, r); r -= h; for (const m of B) { const dx = m.x - AST.x, dy = m.y - AST.y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2), f = .11 * m.r / (d2 + m.r * m.r * .09) * Math.max(0, Math.min(1, (m.r * 5 + 60 - d) / 60)); if (d < m.r * .62) { AST.giu = t; AST.buco = m; AST.volo = 0; SFX("mimi-tunnel", .7); return; } AST.vx += dx / d * f * h; AST.vy += dy / d * f * h; }
+      if (s) { const dx = s.x - AST.x, dy = s.y - AST.y, d = Math.hypot(dx, dy); if (d < (W < 700 ? 27 : 24) + 5 * KG) { tocca(t); return; }
+        if (d < 85) { const a = Math.atan2(AST.vy, AST.vx), v = Math.hypot(AST.vx, AST.vy); let g = Math.atan2(dy, dx) - a; g = Math.atan2(Math.sin(g), Math.cos(g)); if (Math.abs(g) < .8) { const q = a + Math.max(-.003 * h, Math.min(.003 * h, g)); AST.vx = Math.cos(q) * v; AST.vy = Math.sin(q) * v; } } }
+      const sp = Math.hypot(AST.vx, AST.vy), M = 1.4; if (sp > M) { AST.vx *= M / sp; AST.vy *= M / sp; } AST.x += AST.vx * h; AST.y += AST.vy * h;
+    }
+    if (AST.urti > 2 || t - AST.volo > 7000) AST.volo = 0;
+  }
+  // oltre l'orizzonte non si torna: Mumù rimpicciolisce e sparisce, poi ricompare al suo posto. Le stelle già prese restano
+  function cade(t) {
+    const u = (t - AST.giu) / 620, m = AST.buco; if (u < 1) { AST.x += (m.x - AST.x) * .14; AST.y += (m.y - AST.y) * .14; AST.a += .09; AST.sc = Math.max(.05, 1 - u); return; }
+    AST.giu = 0; AST.sc = 1; AST.a = 0; AST.trail.length = 0; tip(m.x, m.y - 10, "Oltre l'orizzonte non si torna: riprova"); if (HOMEA) { AST.free = 0; AST.init = false; } else { AST.init = false; AST.vx = .03; AST.vy = -.02; }
   }
 
   // ================== tema scuro: mucca astronauta senza gravità ==================
   const AST = { x: 0, y: 0, vx: .03, vy: -.02, a: 0, va: .0004, drag: null, init: false, trail: [] };
+  window.MX_COST_TEST = { vola, spaceCow, COST, cielo, CI, AST, tocca, buchi, disponi, get CO() { return CO; } };
   // Mumù nello spazio: zaino con le bombole, stivali, collare e casco di vetro con il riflesso
-  function drawAstro(t, x, y, ang) { ctx.save(); ctx.translate(x, y); ctx.rotate(ang); const q = 1.05 * (ctx.canvas === cv && AST.k || 1); ctx.scale(q, q); ctx.translate(0, 22); drawCow(t, { p: t * .004, walk: .25, crouch: 0, lie: 0, graze: 0, chew: 0, closed: 0, moo: 0 }, false, true, ctx.canvas); ctx.restore(); }   // nello spazio è sempre viva
+  function drawAstro(t, x, y, ang) { ctx.save(); ctx.translate(x, y); ctx.rotate(ang); const q = 1.05 * (ctx.canvas === cv ? (AST.k || 1) * (AST.sc || 1) : 1) * (ctx.canvas === cv ? KG : 1); ctx.scale(q, q); ctx.translate(0, 22); drawCow(t, { p: t * .004, walk: .25, crouch: 0, lie: 0, graze: 0, chew: 0, closed: 0, moo: 0 }, false, true, ctx.canvas); ctx.restore(); }   // nello spazio è sempre viva
   let lastS = 0;
   function spaceCow(t) {
-    const dt = Math.min(50, t - (lastS || t)); lastS = t;
+    const dt = Math.min(50, t - (lastS || t)); lastS = t; disegnaCielo(t, dt); scintille(t, dt);
     // nella home Mumù galleggia nella scena. Se la si lancia attraversa tutta la pagina, poi rallenta e torna al suo posto
     if (HOMEA) {
       const z = spot(); if (!z && !AST.drag && !AST.free) { AST.init = false; return; }
       AST.k = z ? z.k / 1.05 : AST.k || 1; AST.a = 0; AST.va = 0;
       if (!AST.drag && !AST.free) { AST.x = z.x; AST.y = z.y; AST.vx = AST.vy = 0; AST.init = true; AST.trail.length = 0; window.MILK_ASTRO = AST; if (!HX.bar) return; }
-      if (AST.free && z && t - AST.free > 1600) { const dx = z.x - AST.x, dy = z.y - AST.y, d = Math.hypot(dx, dy); if (d < 6) { AST.free = 0; return; } const v = Math.min(.45, d * .004); AST.vx += (dx / d * v - AST.vx) * .12; AST.vy += (dy / d * v - AST.vy) * .12; }
+      if (AST.free && z && !AST.giu && (AST.volo ? t - AST.volo > 2600 : t - AST.free > 1600)) { AST.volo = 0; const dx = z.x - AST.x, dy = z.y - AST.y, d = Math.hypot(dx, dy); if (d < 6) { AST.free = 0; return; } const v = Math.min(.45, d * .004); AST.vx += (dx / d * v - AST.vx) * .12; AST.vy += (dy / d * v - AST.vy) * .12; }
     }
-    if (!AST.init) { AST.x = W * .62; AST.y = H * .42; AST.init = true; }
-    if (!AST.drag) {
+    if (!AST.init) { AST.x = W * (ST ? .2 : .62); AST.y = H * (ST ? .34 : .42); AST.init = true; }
+    if (AST.giu) cade(t); else if (!AST.drag) {
+      if (AST.volo) vola(t, dt); else {
       // gravità di galassia e nebulose (solo se ci si avvicina: oltre un certo raggio la mucca va dritta)
       for (const m of HOMEA ? [] : (window.MILK_MASSES || [])) {
         const dx = m.x - AST.x, dy = m.y - AST.y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2);
@@ -671,11 +822,12 @@ html.ucanon,html.ucanon body{cursor:crosshair}
         if (d < m.r) { AST.vx *= .985; AST.vy *= .985; }        // dentro la nube: un po' di attrito, finisce in orbita
       }
       const sp = Math.hypot(AST.vx, AST.vy), MAX = LAB("fionda") ? 1.05 : .55;
-      if (sp > MAX) { AST.vx *= MAX / sp; AST.vy *= MAX / sp; }
-      AST.x += AST.vx * dt; AST.y += AST.vy * dt; AST.a += AST.va * dt;
+      if (sp > MAX) { AST.vx *= MAX / sp; AST.vy *= MAX / sp; } if (!HOMEA && sp > .1) { const q = Math.pow(.9985, dt); AST.vx *= q; AST.vy *= q; }
+      AST.x += AST.vx * dt; AST.y += AST.vy * dt; } AST.a += AST.va * dt;
       // rimbalzo morbido sui bordi
       const hitX = AST.x < 40 && AST.vx < 0 || AST.x > W - 40 && AST.vx > 0, hitY = AST.y < 50 && AST.vy < 0 || AST.y > H - 20 && AST.vy > 0;
       if ((hitX || hitY) && Math.hypot(AST.vx, AST.vy) > .12) SFX("lab-rimbalzo", Math.min(1, Math.hypot(AST.vx, AST.vy) * 2));   // più piano se va lenta
+      if (hitX || hitY) AST.urti = (AST.urti || 0) + 1;
       if (hitX) AST.vx *= -.8;
       if (hitY) AST.vy *= -.8;
     }
@@ -690,15 +842,15 @@ html.ucanon,html.ucanon body{cursor:crosshair}
   addEventListener("pointerdown", e => {
     if (light() || off() || !AST.init || document.querySelector(".mxgame:not([hidden])")) return;
     if (e.target.closest && e.target.closest(".cowhelp,.cowdock,button,a,input,.bar")) return;
-    if (Math.hypot(e.clientX - AST.x, e.clientY - AST.y) > (HOMEA ? 66 : e.pointerType === "touch" ? 60 : 46)) return;
+    if (Math.hypot(e.clientX - AST.x, e.clientY - AST.y) > (HOMEA ? 66 : (e.pointerType === "touch" ? 60 : 46) * Math.max(1, KG * .8))) return;
     e.preventDefault(); e.stopPropagation();
-    AST.drag = { hist: [[e.clientX, e.clientY, performance.now()]] };
+    AST.volo = AST.giu = 0; AST.sc = 1; AST.drag = { hist: [[e.clientX, e.clientY, performance.now()]] };
     const move = ev => { AST.x = ev.clientX; AST.y = ev.clientY; AST.drag.hist.push([ev.clientX, ev.clientY, performance.now()]); if (AST.drag.hist.length > 6) AST.drag.hist.shift(); };
     const up = () => {
       removeEventListener("pointermove", move, true); removeEventListener("pointerup", up, true);
       const h = AST.drag.hist, a = h[0], b = h[h.length - 1], dtm = Math.max(16, b[2] - a[2]);
-      { const kv = LAB("fionda") ? 1.5 : .8; AST.vx = (b[0] - a[0]) / dtm * kv; AST.vy = (b[1] - a[1]) / dtm * kv; } AST.va = (Math.random() - .5) * .002;
-      AST.free = performance.now(); if (Math.hypot(AST.vx, AST.vy) > .15) { SFX("lab-lancio"); labCoin(2, AST.x, AST.y - 50); }
+      { const kv = LAB("fionda") ? 1.5 : .8; AST.vx = (b[0] - a[0]) / dtm * kv; AST.vy = (b[1] - a[1]) / dtm * kv; const v = Math.hypot(AST.vx, AST.vy), M = LAB("fionda") ? 1.05 : .55; if (v > M) { AST.vx *= M / v; AST.vy *= M / v; } } AST.va = (Math.random() - .5) * .002;
+      AST.free = performance.now(); if (Math.hypot(AST.vx, AST.vy) > .15) { SFX("lab-lancio"); AST.volo = AST.free; AST.urti = 0; }
       AST.drag = null;
     };
     addEventListener("pointermove", move, true); addEventListener("pointerup", up, true);
@@ -706,7 +858,7 @@ html.ucanon,html.ucanon body{cursor:crosshair}
   // il cursore diventa una mano sopra la mucca astronauta
   addEventListener("pointermove", e => {
     if (light() || !AST.init || AST.drag) return;
-    document.documentElement.style.cursor = Math.hypot(e.clientX - AST.x, e.clientY - AST.y) < (HOMEA ? 66 : 46) ? "grab" : "";
+    document.documentElement.style.cursor = Math.hypot(e.clientX - AST.x, e.clientY - AST.y) < (HOMEA ? 66 : 46 * Math.max(1, KG * .8)) ? "grab" : "";
   }, { passive: true });
 
   // ================== trascinare la mucca (tema chiaro) ==================
@@ -772,16 +924,26 @@ html.ucanon,html.ucanon body{cursor:crosshair}
       <div><div class="hkick">MILKeX · laboratorio</div><h3>Il laboratorio di Mimì</h3><p class="hs">Quattro esperimenti di meccanica quantistica da fare tra un capitolo e l'altro.</p></div>
       <button class="hx" aria-label="Chiudi">×</button></div>
     <div class="hgrid">
-    ${row('<canvas class="hcow" width="320" height="240"></canvas>', "La mucca", "Nella home sta in cima alla collina, dove trovare l'elettrone è più probabile, oppure nel suo pascolo in fondo all'elenco. Colpita dai raggi gamma <b>sale di livello</b> con un salto, poi torna da sola a quello di partenza ed <b>emette un fotone mentre scende</b>.", "E₂ → E₁ + ħω", "#7a4fd0")}
-    ${row(BIG_SLING_SVG.replace(/id="ur([gh])"/g, 'id="urH$1"').replace(/url\(#ur([gh])\)/g, "url(#urH$1)"), "Cannone all'uranio", "Clic sull'icona: compare il cannone in basso al centro. La canna <b>segue il puntatore</b> (col dito: tieni premuto e trascina) e una linea mostra dove andrà il colpo; quando punta vicino alla mucca il mirino diventa verde e la mira si aggancia. Lascia per sparare: un nucleo decade emettendo un raggio gamma. Colpita, salta eccitata al progetto subito sopra, torna indietro ed emette un fotone.", "E = hν", "#3fb87a")}
-    ${row(boxSvg(true), "Scatola di Schrödinger", "<b>Trascinala sulla mucca</b> per chiuderla dentro: così non disturba mentre studi. Un clic sulla scatola la apre e la mucca esce.", "|ψ⟩ = α|viva⟩ + β|morta⟩", "#b98048")}
-    ${row(scanSvg, "Scanner a raggi X", "Compare quando la mucca è nella scatola. <b>Passalo sopra</b>: vedi dentro solo la parte che copri. Ogni passaggio è una nuova misura: viva o morta, 50% e 50%.", "|α|² = |β|² = ½", "#47c6d6")}
+    ${row('<canvas class="hcow" width="320" height="240"></canvas>', "La mucca", "Nella home sta in cima alla collina, dove trovare l'elettrone è più probabile, oppure nel suo pascolo in fondo all'elenco. Colpita <b>sale di un livello</b>, poi ricade a terra ed <b>emette un fotone</b>, del colore del salto. <b>Colpisci anche i fotoni con il cannone</b>: ogni giorno c'è lo spettro di un elemento diverso, da completare nell'ordine indicato per guadagnare muuoni.", "Eₙ → E₁ + ħω", "#7a4fd0")}
+    ${row('<span data-a="can"></span>', "Cannone all'uranio", "Clic sull'icona: compare il cannone in basso al centro. La canna <b>segue il puntatore</b> (col dito: tieni premuto e trascina) e una linea mostra dove andrà il colpo; quando punta vicino alla mucca o a un fotone il mirino diventa verde e la mira si aggancia. Lascia per sparare un proiettile. Se la colpisci ancora mentre è in alto, sale di un altro livello, fino al quinto. Nella home i livelli sono i gradoni del pascolo.", "E = hν", "#3fb87a")}
+    ${row('<span data-a="box"></span>', "Scatola di Schrödinger", "<b>Trascinala sulla mucca</b> per chiuderla dentro: così non disturba mentre studi. Un clic sulla scatola la apre e la mucca esce.", "|ψ⟩ = α|viva⟩ + β|morta⟩", "#b98048")}
+    ${row('<span data-a="scan"></span>', "Scanner a raggi X", "Compare quando la mucca è nella scatola. <b>Passalo sopra</b>: vedi dentro solo la parte che copri. Ogni passaggio è una nuova misura: viva o morta, 50% e 50%.", "|α|² = |β|² = ½", "#47c6d6")}
     </div>
     <div class="hfoot">Le animazioni si regolano con il cursore <b>Prestazioni ↔ Qualità</b> nella barra laterale.</div>
   </div>`;
   document.body.append(helpBox);
+  pronti.then(() => { if (!F3()) return; const q = (k, h) => { helpBox.querySelector(`[data-a="${k}"]`).innerHTML = h; }; const c = cannone(-1.1, 0, 0); q("can", inSvg(c, 80, 74, 40, CY)); q("box", boxSvg(true)); q("scan", scanSvg()); });
   const css3 = document.createElement("style");
-  css3.textContent = `.cowq svg{width:30px!important;height:30px!important}
+  css3.textContent = `.labspet{position:fixed;left:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:70;width:206px;box-sizing:border-box;padding:9px 11px 8px;border-radius:12px;background:var(--milk,#fffcf6);border:1px solid var(--line-2,rgba(29,23,38,.16));color:var(--ink,#1d1726);font-size:12px;line-height:1.35;pointer-events:none}
+.labspet[hidden],html.noanim .labspet,html.mxplaying .labspet{display:none!important}.labspet b{font-weight:600}.labspet span{color:var(--ink-2,#4a4357)}
+.labspet .sp{position:relative;height:26px;margin:6px 0;background:#171029}.labspet .sp i{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:repeating-linear-gradient(var(--c) 0 2px,transparent 2px 6px);opacity:.6}.labspet .sp i.on{background:var(--c);opacity:1}
+.labspet .sq{display:flex;gap:4px;margin:0 0 6px}.labspet .sq i{flex:1;height:22px;display:grid;place-items:center;grid-auto-flow:column;justify-content:center;box-sizing:border-box;border:2px solid var(--c);font:600 11px/1 inherit;font-style:normal;font-size:11px;color:inherit}.labspet .sq i.on{background:var(--c);color:#1d1726}.labspet .sq i.ora{box-shadow:0 3px 0 var(--ink,#1d1726)}.labspet .st{margin-top:6px}.labspet .st i{color:var(--ink)}.labspet .st i.on{color:#1d1726}.labspet sub{font-size:.8em;line-height:0;vertical-align:-.25em}
+.labspet i.new{animation:spN .5s steps(5)}@keyframes spN{0%{transform:scaleX(7);background:#fff}}
+@media (max-width:699px){.labspet{left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(150px,100vw - 186px);padding:7px 9px 6px;font-size:11.5px}.labspet .sp{height:18px;margin:4px 0}.labspet .sq{gap:3px;margin-bottom:5px}.labspet .sq i{height:20px;font-size:10px}}
+body:has(.app) .labspet{left:auto;right:22px;bottom:calc(var(--foot,56px) + 14px)}body:has(.app) .labspet.su{bottom:auto;top:16px}
+@media (max-width:699px){body:has(.app) .labspet{right:12px;bottom:auto;top:calc(64px + env(safe-area-inset-top,0px))}}
+@media (max-height:499px){body:has(.screen.lab) .labspet{bottom:auto;top:72px;width:150px}}
+.cowq svg{width:30px!important;height:30px!important}
 html[data-cowgrab]{cursor:grab}
 .cowhelp{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(29,23,38,.28);backdrop-filter:blur(6px);padding:16px;animation:hIn .25s ease}
 @keyframes hIn{from{opacity:0}}

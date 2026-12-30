@@ -54,7 +54,7 @@ html.mxflappy .gamebtn{display:none!important}
   document.head.append(css);
 
   const box = document.createElement("div"); box.className = "mxgame mxfl"; box.hidden = true;
-  box.innerHTML = '<canvas></canvas><div class="flhud"><span><button class="mxhome" type="button" title="Torna alla home (Esc)" aria-label="Torna alla home">' + (window.MX_HOME_ICON || "⌂") + '<span>Home</span></button></span>' +
+  box.innerHTML = '<canvas></canvas><div class="flhud"><span><button class="mxhome" type="button" title="Esci dal gioco (Esc)" aria-label="Esci dal gioco">' + (window.MX_HOME_ICON || "⌂") + '<span>Home</span></button></span>' +
     '<span class="hc"><span class="pill sc">Punti <b id="flS">0</b></span><span class="pill tun" id="flT">tunnel <i><b></b></i></span></span><span class="pill">Record <b id="flR">0</b></span></div>' +
     '<div class="flover" id="flO"></div>';
   document.body.append(box);
@@ -267,19 +267,20 @@ html.mxflappy .gamebtn{display:none!important}
     c.globalAlpha = 1;
   }
 
+  const FRA = window.MX_FRA;
   function frame(t) {
     if (box.hidden) return;
-    raf = requestAnimationFrame(frame);
-    // al massimo 60 fotogrammi al secondo (30 col risparmio energetico, meno a partita ferma): sugli schermi a 120 Hz si dimezza il lavoro
+    // al massimo 60 fotogrammi al secondo (meno a partita ferma), anche col risparmio energetico: lì si risparmia con meno pixel ed effetti, perché a scatti non si gioca: sugli schermi a 120 Hz si dimezza il lavoro
     // dopo l'urto la caduta resta fluida; quando Mimì è a terra e lo scoppio è finito l'immagine è ferma e non si ridisegna quasi più
     const still = G.over && !G.boom.length && G.y >= H - 4.5 && t - G.deadT > 300;
-    if (G.last && t - G.last < (still ? 700 : LITE && !G.started ? 62 : LITE || !G.started ? 31 : 9.5)) return;   // 9,5 e non 13: a 90 Hz si disegna ogni volta invece di una sì e una no
+    const passo = still ? 700 : !G.started ? LITE ? 58 : 27 : 9.5, presto = G.last && t - G.last < passo; raf = FRA(frame, presto || passo < 40 ? 0 : Math.min(passo - 25, 90)); if (presto) return;   // 9,5 e non 13: a 90 Hz si disegna ogni volta invece di una sì e una no
     if (G.started && !G.over && !LITE && G.last) { const d = t - G.last; slow += ((d > 22 && d < 200 ? 1 : 0) - slow) * .02; if (slow > .6 && D > 1) { K *= .75; slow = 0; size(); } }
     // rotazione dello schermo: il telefono cambia le misure dopo l'evento resize, quindi si controllano a ogni fotogramma
     if (box.clientWidth !== W || box.clientHeight !== H) { const oh = H; size(); if (oh && G) { G.y *= H / oh; G.x = Math.max(96, W * .28); } }
-    const dt = Math.min(34, t - (G.last || t)); G.last = t;
+    const dt = Math.min(60, t - (G.last || t)); G.last = t;
     c.setTransform(D, 0, 0, D, 0, 0); c.imageSmoothingQuality = LITE ? "low" : "high";
-    seeDark(); paintBg(); atlas(); mimiPrep(); if (ATQ.length || !CUTS) prep(); else if (!G.started) mimiWarm();   // solo prima di partire: in volo si aggiungono, una volta sola, le pose che servono davvero
+    seeDark(); paintBg(); atlas(); mimiPrep(); if (ATQ.length || !CUTS) prep(); else if (!G.started) mimiWarm(); if (M && G.vista && G.vista === W + "x" + H) return; G.vista = W + "x" + H;   // il menu copre tutto: dietro si preparano solo le immagini
+      // solo prima di partire: in volo si aggiungono, una volta sola, le pose che servono davvero
     const v = speed();
     if (G.started && !G.over) G.scroll += v * dt;
     drawPlain(t); tunnelTick(t);
@@ -449,6 +450,7 @@ html.mxflappy .gamebtn{display:none!important}
       if (!G || !G.over) return;
       const host = document.createElement("div"); over.replaceChildren(host);
       window.MX_QUIZ(host, ok => {
+        if (M || box.hidden) return;   // nel frattempo si è tornati al menu
         if (ok === "restart" || !ok) { over.innerHTML = ""; return finish(performance.now(), why, true); }   // schermata di fine (bocciato o record)
         over.innerHTML = "";
         const now = performance.now();
@@ -505,16 +507,17 @@ html.mxflappy .gamebtn{display:none!important}
     if (box.hidden) return;
     withVeil(() => {
       if (M) { M.via(); M = null; }
-      cancelAnimationFrame(raf); box.hidden = true; box.classList.remove("mini"); MUSIC(false);
+      FRA.via(raf); box.hidden = true; box.classList.remove("mini"); MUSIC(false);
       document.documentElement.classList.remove("mxplaying", "mxmini", "mxflappy"); document.documentElement.style.overflow = "";
     });
   }
   window.MX_FLAPPY_TEST = { get G() { return G; }, addWall };
+  window.MX_FLAPPY_BACK = () => { if (box.hidden) return; if (M || box.classList.contains("mini")) return false; box.querySelectorAll(".mxcd").forEach(x => x.remove()); MUSIC(false); startScreen(false); return true; };
   window.MX_FLAPPY_CLOSE = close;
   window.MX_FLAPPY_OPEN = (mini) => withVeil(() => {
     box.classList.toggle("mini", !!mini); document.documentElement.classList.add("mxplaying", "mxflappy"); document.documentElement.classList.toggle("mxmini", !!mini);
     if (!mini) document.documentElement.style.overflow = "hidden";
     box.querySelector(".mxhome span").textContent = mini ? "Esci" : "Home";
-    box.hidden = false; size(); startScreen(false); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+    box.hidden = false; size(); startScreen(false); FRA.via(raf); raf = FRA(frame);
   });
 })();

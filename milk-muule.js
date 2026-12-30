@@ -485,7 +485,7 @@ const MUULE_LEVELS = [
 .mxml .uway{position:relative}
 .mxml .nd{position:absolute;width:64px;height:74px;margin:-34px 0 0 -32px;border:0;background:none;padding:0 0 10px;display:grid;place-items:center}.mxml .nd .orb{position:absolute!important;inset:0!important;width:100%;height:100%;image-rendering:pixelated}.mxml .nd .g3s{position:relative;color:#fff!important;font-weight:800;font-size:19px!important;text-shadow:0 1px 2px rgba(20,12,30,.7)}.mxml .nd.ex{width:76px;height:86px;margin:-40px 0 0 -38px}.mxml .nd:disabled .g3s{color:#8f83b4!important;text-shadow:none}
 @media (hover:hover){.mxml .nd:hover:not(:disabled){filter:brightness(1.12)}}.mxml .nd:active:not(:disabled){transform:translateY(4px)}.mxml .nd:disabled{cursor:default}
-.mxml .nd.now::before{content:"";position:absolute;inset:-9px -9px -1px;border-radius:50%;border:4px solid #fff;animation:uN 1.1s ease-in-out infinite alternate}@keyframes uN{to{inset:-14px -14px -6px;border-color:var(--wc)}}
+.mxml .nd.now::before{content:"";position:absolute;inset:-9px -9px -1px;border-radius:50%;border:4px solid #fff;animation:uN 1.1s ease-in-out infinite alternate}.mxml:has(>.gm) .nd.now::before{animation-play-state:paused}@keyframes uN{to{inset:-14px -14px -6px;border-color:var(--wc)}}
 .mxml .nd .sts{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);display:flex}.mxml .nd .sts svg{width:19.5px;height:19.5px;margin:0 -1px}.mxml .nd .sts svg:nth-child(2){transform:translateY(3px)}
 .mxml .nd small{position:absolute;z-index:1;top:-20px;border-radius:7px;left:50%;transform:translateX(-50%);font:600 12px/1 "Geist Mono",monospace;color:#ffd35c;background:var(--ink);padding:3px 6px;white-space:nowrap}
 .mxml .ucow{position:absolute!important;width:104px!important;height:78px!important;pointer-events:none;image-rendering:pixelated}.mxml .udec{position:absolute;width:66px;height:66px;opacity:.6;pointer-events:none}.mxml .udec canvas{width:66px;height:66px;display:block;image-rendering:auto!important}
@@ -523,7 +523,7 @@ html.mxmuule .gamebtn{display:none!important}html.mxeco .mxml .nd.now::before{an
 
   // ------------------------------------------------------------------ pagina e salvataggio
   const box = document.createElement("div"); box.className = "mxgame mxml"; box.hidden = true;
-  box.innerHTML = `<div class="uhud"><span class="mxleft"><button class="mxhome" type="button" title="Torna alla home (Esc)" aria-label="Torna alla home">${window.MX_HOME_ICON || "⌂"}</button></span><h1></h1><button class="upill" type="button" id="uHelp">Regole</button><button class="upill" type="button" id="uBack">Mappa</button></div>
+  box.innerHTML = `<div class="uhud"><span class="mxleft"><button class="mxhome" type="button" title="Esci dal gioco (Esc)" aria-label="Esci dal gioco">${window.MX_HOME_ICON || "⌂"}</button></span><h1></h1><button class="upill" type="button" id="uHelp">Regole</button><button class="upill" type="button" id="uBack">Mappa</button></div>
     <div class="umap"></div><div class="upl" hidden><canvas class="ubg" aria-hidden="true"></canvas><div class="utop"><div class="ubx" id="uMv"><small>mosse</small><b></b></div><div class="ubx ugl"></div><div class="ubx uscr"><small>punti</small><b></b><div class="ubar"><i></i></div></div></div>
     <div class="ubd"><div class="ugr" hidden></div><canvas tabindex="0" role="application" aria-label="Scacchiera: frecce per spostarti, Invio per scegliere"></canvas><div class="umsg"></div></div><div class="utip" aria-live="polite"></div><div class="ubot"><canvas class="umas" width="104" height="78" aria-hidden="true"></canvas><div class="uaid"></div></div></div><div class="uov" hidden></div>`;
   document.body.append(box);
@@ -790,6 +790,11 @@ html.mxmuule .gamebtn{display:none!important}html.mxeco .mxml .nd.now::before{an
   const veil = f => window.MX_VEIL && !RC.contains("noanim") ? window.MX_VEIL(f) : f();
   function close() { if (box.hidden) return; veil(() => { manca = null; viaMenu(); stopG(); hide(); box.hidden = true; map.innerHTML = ""; RC.remove("mxplaying", "mxmuule"); document.documentElement.style.overflow = ""; }); }
   $(".mxhome").onclick = e => { e.stopPropagation(); close(); };
+  window.MX_MUULE_BACK = () => {
+    if (box.hidden) return; if (M0) return false;
+    if (!ov.hidden) { const x = ov.querySelector("[data-x]"); if (x) x.click(); else { if (G && G.S.over) showMap(G.id); hide(); } } else if (G) { if (!G.busy) leave(); } else menu();
+    return true;
+  };
   window.MX_MUULE_CLOSE = close; window.MX_MUULE_OPEN = () => veil(() => { D = load(); RC.add("mxplaying", "mxmuule"); document.documentElement.style.overflow = "hidden"; box.hidden = false; if (skyGo) skyGo(); imgs(); if (window.MX_LAB.inVolo()) { manca = showMap; menu(); window.MX_LAB.dopo(() => { const f = manca; manca = null; if (f) f(); }); } else { showMap(); menu(); }   /* disegnare la mappa è lungo: se il menu arriva in volo dalla stanza la si prepara all'arrivo */ if (window.MX_SFX_PRELOAD) window.MX_SFX_PRELOAD("clic", "nightmare-colpito", "nightmare-raccolto", "nightmare-sparo", "lab-cannone", "mimi-tunnel", "record"); });
   window.MX_MUULE_TEST = { E, LEV, get G() { return G; }, begin, move, busy: () => !!(G && G.busy), svg: k => SRC[k] };
 })();
