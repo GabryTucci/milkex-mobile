@@ -387,13 +387,13 @@ html.mxplaying.mxmini{overflow:auto!important}
     { id: "gomma", name: "Gomma", desc: "cancella tutti i colpi nemici", col: "#ff9fb0", d: "M4 16l8-8 7 7-5 5H8zM11 9l7 7M8 20h12" },
     { id: "caffe", name: "Caffè", desc: "una vita in più", col: "#e9c49a", d: "M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 3c0 2 2 2 2 4M12 3c0 2 2 2 2 4" }];
   HELPS.forEach(h => { h.p = new Path2D(h.d); });
-  const helpSvg = (h, s = 26) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}"><path d="${h.d}" fill="none" stroke="${h.col}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const helpSvg = (h, s = 26) => window.MX_NIGHT3 && MX_NIGHT3.aiutoImg ? `<img src="${MX_NIGHT3.aiutoImg(h.id)}" alt="" width="${Math.round(s * 1.7)}" height="${Math.round(s * 1.7)}" style="image-rendering:pixelated">` : `<svg viewBox="0 0 24 24" width="${s}" height="${s}"><path d="${h.d}" fill="none" stroke="${h.col}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   let G = null;
   // casse e collezione (milk-chest.js): navicella, cielo, colpi e abilità scelti; i muuoni cadono ogni tanto dagli alieni
   const KX = () => window.MX_CHEST, kab = id => !!KX() && KX().ab("night", id), kv = s => KX() ? KX().val("night", s) : null;
   const MUUON = { id: "muu", col: "#ffd35c" };
   let skyC = null, skyK = "";
-  function paintSky(v) { const k = [W, H, D, v.k, v.c].join(); if (k !== skyK) { skyK = k; skyC = skyC || document.createElement("canvas"); skyC.width = W * D; skyC.height = H * D; const c = skyC.getContext("2d"); c.setTransform(D, 0, 0, D, 0, 0); KX().sky(c, W, H, v); c.fillStyle = "rgba(11,8,20,.42)"; c.fillRect(0, 0, W, H); } ctx.drawImage(skyC, 0, 0, W, H); }
+  function paintSky(v) { const k = [W, H, D, v.k, v.c].join(); if (k !== skyK) { skyK = k; skyC = skyC || document.createElement("canvas"); skyC.width = W * D; skyC.height = H * D; const c = skyC.getContext("2d"); c.setTransform(D, 0, 0, D, 0, 0); KX().sky(c, W, H, v); c.fillStyle = "rgba(11,8,20,.42)"; c.fillRect(0, 0, W, H); } ctx.drawImage(skyC, 0, 0, W, H); if (window.MX_CIELI) { ctx.globalAlpha = .6; window.MX_CIELI.moto(ctx, W, H, v.k); ctx.globalAlpha = 1; } }
   const rec = () => { try { return +localStorage.getItem("milkex.invaders") || 0; } catch { return 0; } };
   function newGame() {
     G = { ship: { x: W / 2, w: 46 }, shots: [], bombs: [], aliens: [], score: 0, lives: kab("doppio") ? 4 : 3, maxL: kab("doppio") ? 4 : 3, muu: 0, wave: 0, dir: 1, speed: .03, last: 0, cool: 0,
@@ -598,6 +598,10 @@ html.mxplaying.mxmini{overflow:auto!important}
     }
     for (const d of G.drops) {
       if (d.h === MUUON) { KX() && KX().coin(ctx, d.x, d.y, 12, t + d.x * 9); continue; }
+      if (window.MX_NIGHT3 && MX_NIGHT3.aiuto) {   // il solido, con quattro angoli del suo colore: si riconosce subito fra i colpi
+        const r = 24 + (t / 260 & 1), X = Math.round(d.x), Y = Math.round(d.y); ctx.fillStyle = d.h.col; for (const i of [-1, 1]) for (const j of [-1, 1]) { ctx.fillRect(X + i * r - (i > 0 ? 6 : 0), Y + j * r - (j > 0 ? 2 : 0), 6, 2); ctx.fillRect(X + i * r - (i > 0 ? 2 : 0), Y + j * r - (j > 0 ? 6 : 0), 2, 6); }
+        MX_NIGHT3.aiuto(ctx, d.x, d.y, d.h.id, t); ctx.font = "italic 12px 'Latin Modern',serif"; ctx.textAlign = "center"; ctx.fillText(d.h.name, d.x, d.y + 38); continue;
+      }
       ctx.save(); ctx.translate(d.x, d.y); ctx.fillStyle = "rgba(26,21,41,.9)"; ctx.strokeStyle = d.h.col; ctx.lineWidth = 1.4;
       ctx.shadowColor = d.h.col; ctx.shadowBlur = 12; ctx.beginPath(); ctx.roundRect(-17, -17, 34, 34, 9); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
       ctx.translate(-12, -12); ctx.lineWidth = 1.8; ctx.lineCap = ctx.lineJoin = "round"; ctx.stroke(d.h.p); ctx.restore();
@@ -615,7 +619,7 @@ html.mxplaying.mxmini{overflow:auto!important}
     // aiuti attivi, con il tempo che resta
     let ax = 22;
     for (const k in G.fx) { const h = HELPS.find(x => x.id === k), left = Math.max(0, (G.fx[k] - t) / 8000);
-      ctx.save(); ctx.translate(ax, H - 40); ctx.strokeStyle = h.col; ctx.lineWidth = 1.8; ctx.lineCap = ctx.lineJoin = "round"; ctx.stroke(h.p);
+      ctx.save(); ctx.translate(ax, H - 40); if (window.MX_NIGHT3 && MX_NIGHT3.aiuto) MX_NIGHT3.aiuto(ctx, 12, 10, h.id, 110, .85); else { ctx.strokeStyle = h.col; ctx.lineWidth = 1.8; ctx.lineCap = ctx.lineJoin = "round"; ctx.stroke(h.p); }
       ctx.fillStyle = h.col; ctx.fillRect(0, 28, 24 * Math.min(1, left * 8000 / Math.max(3500, 8000 - (G.wave - 1) * 700)), 3); ctx.restore(); ax += 36; }
     if (G.boom.length > (LOW ? 14 : 40)) G.boom.splice(0, G.boom.length - (LOW ? 14 : 40));
     G.boom = G.boom.filter(e => {
@@ -1027,6 +1031,7 @@ html.mxplaying.mxmini{overflow:auto!important}
     M.nobel = mx(A.nobel, B.nobel); M.past = mx(A.past, B.past); M.runs = mx(ra, rb);
     // albero, premi delle storie alternative e tappe della Frontiera sono per sempre: restano tutti quelli presi su ogni dispositivo
     M.tree = uni(A.tree, B.tree); M.premi = uni(A.premi, B.premi); M.front = {}; for (const k of new Set([...Object.keys(A.front || {}), ...Object.keys(B.front || {})])) M.front[k] = mx((A.front || {})[k], (B.front || {})[k]);
+    M.lab = {}; for (const k of new Set([...Object.keys(A.lab || {}), ...Object.keys(B.lab || {})])) M.lab[k] = (A.lab || {})[k] | (B.lab || {})[k];   // stelle degli esperimenti
     M.clicks = mx(A.clicks, B.clicks); M.done = mx(A.done, B.done);
     M.quiz = { ok: mx(A.quiz && A.quiz.ok, B.quiz && B.quiz.ok), ko: mx(A.quiz && A.quiz.ko, B.quiz && B.quiz.ko) };
     if (ra === rb) {
@@ -1054,7 +1059,7 @@ html.mxplaying.mxmini{overflow:auto!important}
     }
     if (k === "milkex.mondi") {   // Muultiverso: per ogni livello restano tutti gli appunti e i muuoni presi e il tempo più basso
       const J = s => { try { const v = JSON.parse(s); return v && v.v === 1 ? v : null; } catch { return null; } }, A = J(a), B = J(b); if (!B) return a; if (!A) return b;
-      const M = { ...((B.at || 0) > (A.at || 0) ? B : A), l: {}, st: { ...A.st, ...B.st } }; const og = Math.floor(Date.now() / 864e5) + 1, an = Math.max(0, ...[A.an, B.an].filter(v => v > 0 && v <= og)); if (an) M.an = an; else delete M.an;   // giorno dell'ultima anomalia premiata: vale su tutti i dispositivi
+      const M = { ...((B.at || 0) > (A.at || 0) ? B : A), l: {}, st: { ...A.st, ...B.st } }; const og = Math.floor(Date.now() / 864e5) + 1, an = Math.max(0, ...[A.an, B.an].filter(v => v > 0 && v <= og)); if (an) M.an = an; else delete M.an; if (A.ax || B.ax) M.ax = { ...A.ax, ...B.ax };   // giorno dell'ultima anomalia premiata: vale su tutti i dispositivi
       for (const i of Object.keys({ ...A.l, ...B.l }).sort((x, y) => x - y)) { const N = q => q ? q.length < 4 ? [q[0], 0, q[2] || 0, 0, 0] : q : [0, 0, 0, 0, 0], x = N(A.l[i]), y = N(B.l[i]); M.l[i] = [x[0] | y[0], x[1] && y[1] ? Math.min(x[1], y[1]) : x[1] || y[1], x[2] | y[2], x[3] | y[3], Math.max(x[4] || 0, y[4] || 0)]; }
       return JSON.stringify(M);
     }
@@ -1359,6 +1364,7 @@ html.mxplaying.mxmini{overflow:auto!important}
     // sfondi in pixel 3D: se il motore non arriva restano quelli disegnati
     for (let i = 0; i < 40 && !window.MX_F3D; i++) await new Promise(r => setTimeout(r, 80));
     if (window.MX_F3D && !window.MX_SID3) await load("milk-sid3d.js").catch(() => { });
+    if (!window.MX_SIDLAB) for (const f of ["", "-solidi", "-modelli", "-antico", "-fasi", "-medio", "-moderno", "-ottocento", "-novecento", "-oggi", "-rare"]) await load(`milk-sidlab${f}.js`).catch(() => { });   // gli esperimenti, un file per epoca
     if (!window.MX_SIDEREUS_OPEN) await load("milk-sidereus.js");
     window.MX_SIDEREUS_OPEN();
   };
