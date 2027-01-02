@@ -42,7 +42,8 @@
   const gAt = (S, x, y) => { for (const z of S.zone) if (x >= z.x && x < z.x + z.w && y > z.y && y <= z.y + z.h) return z.g; return S.g; };
   // i due mondi: 12 [ nuvola solida solo per Mimì, 13 ] roccia solida solo per Mumù, 14 { e 15 } le passerelle delle due. Una porta con w (0 o 1) esiste solo per quella mucca.
   // k: chi chiede (0 Mimì, 1 Mumù). Senza k (casse, nemici, luce) contano tutti e due i mondi
-  const pieno = (S, G, x, y, k) => { if (x < 0 || y < 0 || x >= S.W || y >= S.H) return true; const i = y * S.W + x, t = S.T[i], d = S.D[i]; return t === 1 || t === 4 || t === 5 || t === 7 || t > 8 && t < 12 || t === 18 && !G.vt[S.lv[i]] || (t === 12 || t === 13) && k !== 13 - t || d >= 0 && !G.op[d] && !(S.doors[d].w !== undefined && k === 1 - S.doors[d].w) && !(S.doors[d].on && k === 0 && G.on); };
+  // in alto non c'è soffitto: sopra la prima riga ogni colonna continua com'è lì, aperta o murata, come la si vede disegnata
+  const pieno = (S, G, x, y, k) => { if (x < 0 || x >= S.W || y >= S.H) return true; if (y < 1) y = 1; const i = y * S.W + x, t = S.T[i], d = S.D[i]; return t === 1 || t === 4 || t === 5 || t === 7 || t > 8 && t < 12 || t === 18 && !G.vt[S.lv[i]] || (t === 12 || t === 13) && k !== 13 - t || d >= 0 && !G.op[d] && !(S.doors[d].w !== undefined && k === 1 - S.doors[d].w) && !(S.doors[d].on && k === 0 && G.on); };
   // che cosa c'è sotto i piedi: 7 molla, 9 e 10 nastro
   const piede = (S, c) => { const X = floor(c.x), Y = floor(c.y + .1); const t = Y >= 0 && Y < S.H && X >= 0 && X < S.W ? S.T[Y * S.W + X] : 0; return t > 11 ? 0 : t; };
   // ponte di Einstein-Rosen: chi entra in una bocca esce dall'altra, con la stessa velocità
@@ -117,7 +118,7 @@
   const NOVA = 600, TORNA = 300, nova = G => !!G.ab && G.ab.k === "n";
   function ferita(G, k, ev) { if (!G.ab) return false; if (nova(G)) return true; const c = G.cow[k]; if (ev) ev.push(["perso", G.ab.k]); G.ab = null; c.inv = 80; c.vy = -8; c.on = 0; return true; }
   let EVE = null; function frantuma(S, G, k, X, y, sotto) {   // un cristallo, e tutti quelli attaccati
-    if (k !== G.act || !G.ab || G.ab.k !== "h" || X < 0 || y < 0 || X >= S.W || y >= S.H || S.T[y * S.W + X] !== 18 || G.vt[S.lv[y * S.W + X]]) return false; const Q = [[X, y]]; let n = 0;
+    if (y < 1) y = 1; if (k !== G.act || !G.ab || G.ab.k !== "h" || X < 0 || X >= S.W || y >= S.H || S.T[y * S.W + X] !== 18 || G.vt[S.lv[y * S.W + X]]) return false; const Q = [[X, y]]; let n = 0;
     while (Q.length) { const [a, b] = Q.pop(), i = b * S.W + a; if (S.T[i] !== 18 || G.vt[S.lv[i]]) continue; G.vt[S.lv[i]] = 1; n++; Q.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); } if (EVE) EVE.push(["frantuma", X + .5, y + .5, n]); return true; }
   function abilita(S, G, I, ev) {
     const c = G.cow[G.act], q = COW[G.act], A = G.ab; if (A) { if (A.cd) A.cd--; if (A.k === "n" && --A.t <= 0) { G.ab = null; if (ev) ev.push(["finito"]); } }
