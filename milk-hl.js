@@ -223,6 +223,7 @@
       return T;
     })();
     T.pageBoxes = async n => {
+      await T.ready;
       if (T.boxes.has(n)) { const b = T.boxes.get(n); T.boxes.delete(n); T.boxes.set(n, b); return b; }
       const pg = await doc.getPage(n), tc = await pg.getTextContent();
       // il nome vero del font (es. LMMathItalic10) dice quali caratteri sono di una formula
@@ -792,8 +793,12 @@
     async function paint(div, n) {
       const doc = opts.getDoc(); if (!doc || !div) return;
       div.classList.add("mxhl-pg"); bind(div); penBind(div);
+      if (!live().length) { div.querySelector(":scope>.mxhl-l")?.replaceChildren(); return; }   // niente evidenziazioni: non serve leggere il testo
       const T = docText(doc); await T.ready;
       if (opts.getDoc() !== doc) return;
+      // i riquadri delle lettere costano un disegno intero della pagina: solo dove c'è un'evidenziazione
+      const qui = live().some(hl => { const L = (hl._loc && hl._loc.doc === doc ? hl._loc : hl._loc = { doc, r: locate(T, hl) }).r; return L && n >= where(T, L.a)[0] && n <= where(T, L.b - 1)[0]; });
+      if (!qui) { div.querySelector(":scope>.mxhl-l")?.replaceChildren(); return; }
       const m = await T.pageBoxes(n), W = m.vp.width, H = m.vp.height;
       let layer = div.querySelector(":scope>.mxhl-l");
       if (!layer) { layer = el("div", { class: "mxhl-l" }); div.append(layer); }
@@ -1029,6 +1034,8 @@
     function setMode(v) {
       on = v; document.documentElement.classList.toggle("mxhl-on", on);
       opts.onMode && opts.onMode(on);
+      // strumenti aperti: si preparano le pagine sullo schermo, così il primo tratto risponde subito
+      const dd = on && opts.getDoc(); if (dd) for (let n = 1; n <= dd.numPages; n++) if (opts.pageDiv(n)?.querySelector("canvas")) docText(dd).pageBoxes(n).catch(() => { });
       document.getElementById("mxhl-menu")?.remove();
       if (!on) { closePop(); bar?.remove(); bar = null; document.documentElement.classList.remove("mxhl-pen-on", "mxhl-er-on"); if (!switching) { clearTimeout(fadeT); penFade(); } return; }
       const isPen = tool === "pen", isEr = tool === "er";
